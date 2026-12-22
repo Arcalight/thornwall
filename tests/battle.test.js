@@ -70,7 +70,7 @@
   });
   test('the opponent cannot see the rival hand or elixir', () => {
     const v = B.viewFor(B.create({ seed: 1 }), 1);
-    eq(Object.keys(v).sort().join(), 'canPlace,elixir,entities,hand,rate,t,toBattle');
+    eq(Object.keys(v).sort().join(), 'atLevel,canPlace,elixir,entities,hand,rate,t,toBattle');
     eq(v.entities.find((e) => e.mine && e.tower === 'king').y, 29);
   });
 

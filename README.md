@@ -9,21 +9,23 @@ The owner tries each stage on their phone before the next one starts.
 1. **Playable battle with stand-in art** (done): Practice at three difficulties
 2. All 16 Cards with stand-in art, and a Deck picker (done)
 3. One trial Blender character, the Bear (done)
-4. **Final art for all 16 Cards and the Towers** (current), plus music (`music/compose.py` holds the notes and renders the loops)
-5. Trophies, 4 Arenas, instant Chests, gold, Card Levels, unlocks
+4. Final art for all 16 Cards and the Towers, plus music (`music/compose.py` holds the notes and renders the loops) (done)
+5. **Trophies, 4 Arenas, instant Chests, gold, Card Levels, unlocks** (current)
 
 ## The 16 Cards
 - Starting 8: Knight, Archers, Bear, Sparrows, Hedgehogs, Fox, Arrow Rain, Watchtower
 - Unlockable 8: Wizard (splash), Boar Rider (charges Towers), Owl Mage (flying, slows), Badger (hits all around it), Catapult (long-range siege), Fireball, Bramble Patch (slows and hurts), Rabbit Burrow (keeps sending out rabbits)
 
-Until stage 5 adds unlocks, all 16 can be put in the Deck. The Opponent brings a random fair Deck each Battle.
-
-## Agreed for stage 5
-- Difficulty and the Opponent's Card Levels follow the Player's Trophies; the Opponent never cheats
-- A win gives a Chest that opens at once. A loss costs a few Trophies and gives a little gold, and never drops the Player out of an Arena
-- Progress is saved on each phone; no accounts
+## Progression
+The numbers are in `src/progress.js`.
+- A win gives 30 Trophies and a Chest that opens at once: gold, copies of Cards, and a new Card while the Arena still has one to unlock
+- A loss costs 10 Trophies but gives a little gold, and never drops the Player out of an Arena
+- The Opponent's skill, Card Levels and Cards follow the Player's Trophies. It eases off after losses in a row. It never cheats
+- Each Card Level adds 7% health and damage, up to Level 8. Towers are as strong as the average Card in their Deck
+- Practice has every Card open at Level 1, with its own Deck, and earns nothing
+- Progress is saved on each phone (`thornwall-progress`); no accounts
 
 ## Develop
 Plain HTML/JS/CSS, no build step. Serve the folder with `python -m http.server 8123`. Run the tests with `./run-tests.sh` (headless Chrome).
 
-Characters are modelled in Python with Blender: `art/kit.py` holds the shared look, `art/rig.py` the skeleton and moves of two-legged ones, one file per character its model, and `art/render.py` renders the sheets in `sprites/` (`pip install bpy pillow`, then `python art/render.py bear`).
+Characters are modelled in Python with Blender: `art/kit.py` holds the shared look, `art/rig.py` the skeleton and moves of two-legged ones, one file per character its model, and `art/render.py` renders the sheets in `sprites/` (`art/things.py` holds the Chest, coin and Trophy; `pip install bpy pillow`, then `python art/render.py bear`).

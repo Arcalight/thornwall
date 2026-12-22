@@ -9,7 +9,8 @@ const near = (a, b, by) => { if (Math.abs(a - b) > by) throw Error('expected abo
 const test = (name, fn) => { try { fn(); passed++; line('ok   ' + name); } catch (e) { failed++; line('FAIL ' + name + ': ' + e.message); } };
 window.onerror = (e) => { failed++; line('FAIL script error: ' + e); };
 </script>
-<script src="../src/cards.js"></script><script src="../src/battle.js"></script><script src="../src/opponent.js"></script>
+<script src="../src/cards.js"></script><script src="../src/battle.js"></script><script src="../src/opponent.js"></script><script src="../src/progress.js"></script>
+<script src="progress.test.js"></script>
 <script src="battle.test.js"></script>
 <script>document.title = (failed ? 'FAIL ' : 'PASS ') + passed + ' passed, ' + failed + ' failed';</script>
 </body></html>

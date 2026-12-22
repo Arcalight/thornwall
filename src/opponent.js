@@ -10,6 +10,14 @@
     medium: { think: 1.7, react: 1.5, notice: 0.8, slip: 0.2, attackAt: 8.5, line: 13.5, alarm: 0.9, thrift: 1, spells: true, pushes: true },
     hard: { think: 0.55, react: 0.45, notice: 1, slip: 0, attackAt: 9, line: 18.5, alarm: 1.6, thrift: 1.8, spells: true, pushes: true },
   };
+  LEVELS.easy.simple = true;
+  /* Skill 0 is easy, 1 medium, 2 hard; in between, every habit is blended. */
+  function blend(skill) {
+    const [a, b, k] = skill < 1 ? [LEVELS.easy, LEVELS.medium, skill] : [LEVELS.medium, LEVELS.hard, Math.min(1, skill - 1)], out = {};
+    for (const key in b) out[key] = typeof b[key] === 'number' ? a[key] + (b[key] - a[key]) * k : k < 0.5 ? a[key] : b[key];
+    out.simple = skill < 0.5;
+    return out;
+  }
   const SPELL_BAR = { arrowrain: 1.9, fireball: 3, bramble: 2.2 }; // Elixir worth of Troops a Spell should catch
   const SIEGE = ['bear', 'boar', 'catapult']; // Cards that go for Towers
   const LANES = [3.5, 14.5];
@@ -17,8 +25,8 @@
   const worth = (e) => { const c = TW.cards[e.card]; return (c.cost / c.count) * (0.4 + 0.6 * (e.hp / e.maxHp)); };
   const sum = (a) => a.reduce((n, e) => n + worth(e), 0);
 
-  function create({ level = 'medium', seed = 1 } = {}) {
-    const L = LEVELS[level], rand = TW.battle.rng(seed), seen = new Map();
+  function create({ level = 'medium', skill, seed = 1 } = {}) {
+    const L = skill === undefined ? LEVELS[level] : blend(skill), rand = TW.battle.rng(seed), seen = new Map();
     let next = 1.5 + rand();
 
     function think(v) {
@@ -46,14 +54,14 @@
     function spell(v, foes) {
       const have = ready(v).filter((id) => TW.cards[id].type === 'spell');
       for (const id of have) {
-        const c = TW.cards[id], tower = v.entities.find((e) => !e.mine && e.kind === 'tower' && e.hp <= c.towerDmg);
+        const c = TW.cards[id], tower = v.entities.find((e) => !e.mine && e.kind === 'tower' && e.hp <= v.atLevel(id, c.towerDmg));
         if (tower && !c.lasts) return { card: id, x: tower.x, y: tower.y };
       }
       let best = null, bestGain = 0;
       for (const id of have) {
-        const c = TW.cards[id], total = c.lasts ? c.dmg * (c.lasts / c.every) * 0.7 : c.dmg;
+        const c = TW.cards[id], dmg = v.atLevel(id, c.dmg), total = c.lasts ? dmg * (c.lasts / c.every) * 0.7 : dmg;
         const gain = (e) => worth(e) * Math.min(1, total / e.hp) * (c.lasts && e.hp > total ? 1.6 : 1); // slowing is worth something too
-        const troops = foes.filter((e) => e.kind === 'troop' && !(c.groundOnly && e.air) && (!c.lasts || e.y > 15) && (c.lasts || e.hp <= c.dmg * 1.6));
+        const troops = foes.filter((e) => e.kind === 'troop' && !(c.groundOnly && e.air) && (!c.lasts || e.y > 15) && (c.lasts || e.hp <= dmg * 1.6));
         for (const f of troops) {
           const near = troops.filter((e) => Math.hypot(e.x - f.x, e.y - f.y) <= c.radius - 0.3), value = near.reduce((n, e) => n + gain(e), 0) - SPELL_BAR[id] * L.thrift;
           if (value >= bestGain) { bestGain = value; best = { id, near }; }
@@ -113,24 +121,24 @@
       const towers = [0, 1].map((l) => v.entities.find((e) => !e.mine && e.tower === 'side' && laneOf(e.x) === l));
       const weak = (t) => (t ? t.hp : 5000);
       let lane = weak(towers[0]) === weak(towers[1]) ? Math.floor(rand() * 2) : weak(towers[0]) < weak(towers[1]) ? 0 : 1;
-      if (level === 'easy') lane = Math.floor(rand() * 2);
-      const easy = level === 'easy';
+      if (L.simple) lane = Math.floor(rand() * 2);
+      const easy = L.simple;
       if (ready(v).includes('burrow')) return { card: 'burrow', x: lane ? 12 : 6, y: 23 };
       if (options.includes('bear')) return { card: 'bear', x: LANES[lane], y: easy ? 19 : v.rate > 1 ? 23 : 28.5 };
       if (options.includes('boar')) return { card: 'boar', x: LANES[lane], y: 19.5 };
       if (options.includes('catapult')) return { card: 'catapult', x: LANES[lane], y: 19 };
       if (!easy && v.elixir < 9.5) return null; // nothing for Towers in Hand: wait, then cycle something from the back
       const card = pick(easy ? ['knight', 'badger', 'fox', 'hedgehogs', 'archers', 'owl', 'wizard', 'sparrows'] : ['archers', 'knight', 'badger', 'owl', 'fox', 'wizard', 'hedgehogs', 'sparrows']);
-      return card && { card, x: LANES[lane], y: level === 'easy' ? 18 : 27 };
+      return card && { card, x: LANES[lane], y: easy ? 18 : 27 };
     }
 
     return { think };
   }
 
   /* A fair, varied Deck: something for Towers, answers to flyers, and not too heavy. */
-  function deck(rand) {
+  function deck(rand, pool = TW.pool) {
     for (;;) {
-      const rest = TW.pool.slice(), d = [];
+      const rest = pool.slice(), d = [];
       while (d.length < 8) d.push(rest.splice(Math.floor(rand() * rest.length), 1)[0]);
       const count = (f) => d.filter((id) => f(TW.cards[id], id)).length, cost = d.reduce((n, id) => n + TW.cards[id].cost, 0) / 8;
       const spells = count((c) => c.type === 'spell'), siege = count((c, id) => SIEGE.includes(id));

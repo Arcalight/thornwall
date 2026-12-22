@@ -36,24 +36,39 @@
 </div>
 
 <section id="menu" class="sheet">
+  <div class="purse"></div>
   <h1>Thornwall</h1>
-  <p class="lead">Topple their towers first.</p>
+  <div id="arena">
+    <canvas id="scene" width="840" height="300"></canvas>
+    <b id="where"></b>
+    <div class="climb"><s id="climb"></s></div>
+    <p id="ahead"></p>
+  </div>
+  <button class="big medium" id="battle">Battle</button>
+  <div class="deckbox"><h2>Your deck</h2><div id="deck" class="cards"></div><button class="plain" id="edit"></button></div>
+  <div class="row"><button class="plain" id="train">Practice</button><button class="plain mute"></button><button class="plain tune"></button></div>
+</section>
+
+<section id="practice" class="sheet" hidden>
+  <h2>Practice</h2>
+  <p class="how">Every card is open here and all cards are level 1. No trophies at stake, and no rewards.</p>
   <div class="levels">
     <button class="big easy" data-level="easy">Easy</button>
     <button class="big medium" data-level="medium">Medium</button>
     <button class="big hard" data-level="hard">Hard</button>
   </div>
-  <div class="deckbox"><h2>Your deck</h2><div id="deck" class="cards"></div><p id="about">Tap a card to see what it does.</p><button class="plain" id="edit">Change deck</button></div>
+  <div class="deckbox"><h2>Practice deck</h2><div id="spar" class="cards"></div><button class="plain" id="sparEdit">Change deck</button></div>
   <p class="how">Drag a card onto your half, or tap a card and then a spot. Each one costs elixir.</p>
-  <div class="row"><button class="plain mute"></button><button class="plain tune"></button></div>
+  <button class="plain" id="back">Back</button>
 </section>
 
 <section id="decks" class="sheet" hidden>
-  <h2>Deck</h2>
+  <div class="purse"></div>
+  <h2 id="decksTitle"></h2>
   <div class="deckbox"><h3>In your deck <small id="average"></small></h3><div id="chosen" class="cards"></div></div>
-  <p id="swap" aria-live="polite"></p>
-  <div class="deckbox"><h3>Not in your deck</h3><div id="spare" class="cards"></div></div>
-  <button class="big easy" id="done">Done</button>
+  <div class="deckbox" id="spareBox"><h3>Not in your deck</h3><div id="spare" class="cards"></div></div>
+  <div class="deckbox" id="lockedBox"><h3>Still locked</h3><div id="locked" class="cards"></div></div>
+  <div id="tray"><div id="about" aria-live="polite"></div><button class="big easy" id="done">Done</button></div>
 </section>
 
 <section id="paused" class="sheet dim" hidden>
@@ -66,6 +81,7 @@
 <section id="result" class="sheet dim" hidden>
   <h2 id="verdict"></h2>
   <p id="detail"></p>
+  <div id="earned"></div>
   <button class="big easy" id="again">Play again</button>
   <button class="plain" id="home">Menu</button>
 </section>
@@ -73,12 +89,14 @@
 <script src="src/cards.js"></script>
 <script src="src/battle.js"></script>
 <script src="src/opponent.js"></script>
+<script src="src/progress.js"></script>
 <script src="src/art.js"></script>
 <script src="src/sprite-data.js"></script>
 <script src="src/sprites.js"></script>
 <script src="src/sound.js"></script>
 <script src="src/music.js"></script>
 <script src="src/screen.js"></script>
+<script src="src/menus.js"></script>
 <script src="src/main.js"></script>
 </body>
 </html>

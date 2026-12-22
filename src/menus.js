@@ -1,0 +1,167 @@
+/* Every sheet outside the Battle: the menu, Practice, the Cards (Deck, Card Levels) and what a Battle earned. */
+(function () {
+  const TW = window.Thornwall, P = TW.progress, $ = (id) => document.getElementById(id);
+  const SHEETS = ['menu', 'practice', 'decks', 'paused', 'result'];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const image = (name, cls) => Object.assign(el('img', cls), { src: 'sprites/' + name + '.webp', alt: '' });
+  const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+  let me = P.load();
+
+  function show(id) {
+    for (const s of SHEETS) $(s).hidden = s !== id;
+    document.body.classList.toggle('playing', !['menu', 'practice', 'decks'].includes(id));
+    if (id === 'menu') paintMenu();
+    if (id === 'practice') paintPractice();
+    if (id === 'decks') paintCards();
+  }
+
+  /* ---- Decks: one for Trophies out of the Cards owned, one for Practice out of the whole Pool ---- */
+  const PRACTICE_KEY = 'thornwall-deck';
+  let practiceDeck = TW.starterDeck.slice();
+  try {
+    const saved = JSON.parse(localStorage.getItem(PRACTICE_KEY));
+    if (Array.isArray(saved) && saved.length === 8 && new Set(saved).size === 8 && saved.every((id) => TW.pool.includes(id))) practiceDeck = saved;
+  } catch (e) {}
+
+  /* The next rivals are drawn ahead of time, so their pictures are ready when the Battle starts. */
+  let rival = P.rival(me, Math.random), sparring = TW.opponent.deck(Math.random);
+  const prepare = (keepOld) => TW.sprites.prepare([me.deck, rival.deck], keepOld);
+  function trophyBattle() { prepare(); return { trophies: true, skill: rival.skill, decks: [me.deck.slice(), rival.deck], levels: [P.levels(me), rival.levels], arena: arenaId() }; }
+  function practiceBattle(level) { TW.sprites.prepare([practiceDeck, sparring]); return { trophies: false, level, decks: [practiceDeck.slice(), sparring], levels: [{}, {}], arena: arenaId() }; }
+  const arenaId = () => P.ARENAS[P.arena(me)].id;
+
+  /* ---- pieces ---- */
+  const face = (id, w) => { const k = el('canvas'); k.width = w; k.height = Math.round(w * 1.2); TW.art.cardFace(k, id); return k; };
+  function mini(id, o) {
+    const card = TW.cards[id], owned = me.cards[id], b = el(o.onclick ? 'button' : 'div', 'mini' + (o.locked ? ' locked' : ''));
+    b.append(face(id, 150));
+    if (!o.locked) b.append(el('i', '', card.cost));
+    if (o.level) b.append(el('span', '', 'Level ' + owned.level));
+    if ((o.level || o.ready) && P.canUpgrade(me, id)) b.append(el('u', '', '▲'));
+    if (o.note) b.append(el('span', '', o.note));
+    b.setAttribute('aria-label', card.name + ', costs ' + card.cost + (o.level ? ', level ' + owned.level : '') + (o.note ? ', ' + o.note : '') + '. ' + card.blurb);
+    if (o.onclick) b.onclick = () => { TW.sound.play('tap'); o.onclick(id); };
+    return b;
+  }
+  const paintPurse = () => document.querySelectorAll('.purse').forEach((p) => {
+    const part = (pic, n, name) => { const s = el('span'); s.append(image(pic), el('b', '', n)); s.setAttribute('aria-label', n + ' ' + name); return s; };
+    p.replaceChildren(part('trophy', me.trophies, 'trophies'), part('coin', me.gold, 'gold'));
+  });
+  const upgradable = () => Object.keys(me.cards).filter((id) => P.canUpgrade(me, id));
+
+  /* ---- menu ---- */
+  let sceneShown = '';
+  function paintMenu() {
+    const at = P.arena(me), here = P.ARENAS[at], next = P.ARENAS[at + 1];
+    paintPurse();
+    if (sceneShown !== here.id) { TW.art.scene($('scene'), here.id); sceneShown = here.id; }
+    $('where').textContent = 'Arena ' + (at + 1) + ': ' + here.name;
+    $('climb').style.width = (next ? Math.max(0, (me.trophies - here.from) / (next.from - here.from)) * 100 : 100) + '%';
+    $('ahead').textContent = next ? next.from - me.trophies + ' trophies to ' + next.name : 'You reached the last arena. Best: ' + me.best;
+    $('deck').replaceChildren(...me.deck.map((id) => mini(id, { ready: true, onclick: () => { mode = 'trophies'; picked = id; show('decks'); $('decks').scrollTop = 0; } })));
+    const n = upgradable().length;
+    $('edit').textContent = n ? 'Cards: ' + plural(n, 'upgrade') + ' ready' : 'Cards';
+    $('edit').classList.toggle('ready', n > 0);
+  }
+  function paintPractice() { TW.sprites.prepare([practiceDeck, sparring]); $('spar').replaceChildren(...practiceDeck.map((id) => mini(id, {}))); }
+
+  /* ---- the Cards ---- */
+  let mode = 'trophies', picked = null, moving = false; // picked: the Card shown below; moving: the next tap names its swap
+  const deckNow = () => (mode === 'trophies' ? me.deck : practiceDeck);
+  function paintCards() {
+    const deck = deckNow(), real = mode === 'trophies', have = real ? TW.pool.filter((id) => me.cards[id]) : TW.pool;
+    const card = (id) => { const b = mini(id, { level: real, onclick: pick }); b.classList.toggle('picked', id === picked); b.setAttribute('aria-pressed', id === picked); return b; };
+    const spare = have.filter((id) => !deck.includes(id)), locked = TW.pool.filter((id) => !have.includes(id));
+    paintPurse(); $('decks').querySelector('.purse').hidden = !real;
+    $('decksTitle').textContent = real ? 'Cards' : 'Practice deck';
+    $('chosen').replaceChildren(...deck.map(card));
+    $('spare').replaceChildren(...spare.map(card)); $('spareBox').hidden = !spare.length;
+    $('locked').replaceChildren(...locked.sort((a, b) => P.arenaOf(a) - P.arenaOf(b)).map((id) => { const b = mini(id, { locked: true, note: 'Arena ' + (P.arenaOf(id) + 1), onclick: pick }); b.classList.toggle('picked', id === picked); return b; }));
+    $('lockedBox').hidden = !locked.length;
+    $('average').textContent = 'Average cost ' + (deck.reduce((n, id) => n + TW.cards[id].cost, 0) / 8).toFixed(1);
+    paintDetail();
+  }
+  const usable = (id) => mode === 'practice' || !!me.cards[id];
+  function pick(id) {
+    const deck = deckNow(), inDeck = (x) => deck.includes(x);
+    if (moving && usable(id) && inDeck(picked) !== inDeck(id)) {
+      const out = inDeck(id) ? id : picked, into = out === id ? picked : id, swap = (d) => { d[d.indexOf(out)] = into; };
+      if (mode === 'trophies') { P.change((s) => swap(s.deck)); prepare(); }
+      else { swap(practiceDeck); try { localStorage.setItem(PRACTICE_KEY, JSON.stringify(practiceDeck)); } catch (e) {} }
+      picked = null; moving = false; paintCards();
+      $('about').replaceChildren(el('p', '', TW.cards[into].name + ' is in. ' + TW.cards[out].name + ' is out.'));
+      return;
+    }
+    moving = false;
+    picked = picked === id ? null : id;
+    paintCards();
+  }
+  const change = (now, then) => (then && then !== now ? now + ' → ' + then : '' + now);
+  function paintDetail() {
+    const box = $('about');
+    if (!picked) return box.replaceChildren(el('p', '', 'Tap a card to see it, upgrade it or swap it.'));
+    const inside = deckNow().includes(picked), c = TW.cards[picked], own = mode === 'trophies' ? me.cards[picked] : null, level = own ? own.level : 1, next = own && P.need(level);
+    const title = el('p'); title.append(el('b', '', c.name), (own ? ' · Level ' + level + (next ? '' : ' (top level)') : '') + ' · ' + c.blurb);
+    const at = (v) => change(TW.battle.atLevel(v, level), next && TW.battle.atLevel(v, level + 1));
+    const stats = el('p', 'stats', [c.hp && 'Health ' + at(c.hp), c.dmg && 'Damage ' + at(c.dmg) + (c.lasts ? ' every ' + c.every + ' s' : ''), c.spawn && 'Rabbit health ' + at(TW.cards.rabbit.hp)].filter(Boolean).join(' · '));
+    if (moving) return box.replaceChildren(title, el('p', 'stats', inside ? 'Now tap the card that should take its place.' : 'Now tap the deck card it should replace.'));
+    box.replaceChildren(title, stats);
+    const swap = el('button', 'upgrade swap', inside ? 'Swap out' : 'Put in deck');
+    swap.onclick = () => { moving = true; TW.sound.play('tap'); paintDetail(); if (!inside) $('decks').scrollTop = 0; };
+    swap.hidden = !usable(picked) || (inside && !$('spare').children.length);
+    if (mode === 'trophies' && !own) return box.append(el('p', 'stats', 'Win a chest in ' + P.ARENAS[P.arenaOf(picked)].name + ' or beyond to unlock it.'));
+    if (next) {
+      const b = el('button', 'upgrade'), short = next.gold - me.gold, few = next.copies - own.copies, bar = el('span', 'copies'), fill = el('s');
+      fill.style.width = Math.min(1, own.copies / next.copies) * 100 + '%'; bar.append(fill, el('b', '', own.copies + ' of ' + next.copies + ' copies'));
+      b.append('Upgrade ', image('coin'), ' ' + next.gold); b.disabled = !P.canUpgrade(me, picked);
+      b.onclick = () => { if (!P.change((s) => P.upgrade(s, picked))) return; TW.sound.play('upgrade'); paintCards(); box.classList.remove('glow'); void box.offsetWidth; box.classList.add('glow'); };
+      const row = el('div', 'raise'); row.append(b, swap); box.append(bar, row);
+      if (b.disabled) box.append(el('p', 'stats', few > 0 ? 'Chests hold more copies.' : 'You need ' + short + ' more gold.'));
+    } else { const row = el('div', 'raise'); row.append(swap); box.append(row); }
+  }
+  $('edit').onclick = () => { mode = 'trophies'; picked = upgradable()[0] || null; show('decks'); $('decks').scrollTop = 0; };
+  $('sparEdit').onclick = () => { mode = 'practice'; picked = null; show('decks'); $('decks').scrollTop = 0; };
+  $('done').onclick = () => { picked = null; moving = false; show(mode === 'trophies' ? 'menu' : 'practice'); };
+  $('train').onclick = () => show('practice');
+  $('back').onclick = () => { prepare(); show('menu'); };
+
+  /* ---- what a Battle earned ---- */
+  /* Called the moment a Battle for Trophies is over: settles and saves it, and draws the next rival. */
+  function settle(winner, towers) {
+    const out = P.change((s) => P.settle(s, winner === 0 ? 'win' : winner === 1 ? 'loss' : 'draw', Math.random, towers));
+    rival = P.rival(me, Math.random);
+    return out;
+  }
+  function reward(out) { // `out` is null after Practice
+    const box = $('earned'), signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+    const pay = (pic, text) => { const s = el('span', 'pay'); s.append(image(pic), el('b', '', text)); return s; };
+    const buttons = (on) => { $('again').hidden = $('home').hidden = !on; };
+    box.replaceChildren(); buttons(true);
+    if (!out) { sparring = TW.opponent.deck(Math.random); TW.sprites.prepare([practiceDeck, sparring], true); return; }
+    prepare(true);
+    const row = el('div', 'pays'); row.append(pay('trophy', signed(out.trophies)));
+    if (out.gold) row.append(pay('coin', '+' + out.gold));
+    box.append(row);
+    if (!out.chest) return;
+    buttons(false);
+    const chest = el('button', 'chest'); chest.append(image('chest'), el('b', '', 'Tap to open'));
+    box.append(chest);
+    chest.onclick = () => {
+      TW.sound.play('chest');
+      const got = out.chest, loot = el('div', 'loot'), item = (node, text, cls) => { const d = el('div', 'item ' + (cls || '')); d.append(node, el('b', '', text)); d.style.animationDelay = 0.25 + loot.children.length * 0.18 + 's'; loot.append(d); };
+      if (got.unlocked) item(face(got.unlocked, 150), 'New: ' + TW.cards[got.unlocked].name, 'new');
+      const gold = pay('coin', '+' + got.gold); gold.classList.add('fresh'); row.append(gold);
+      for (const { id, count } of got.copies) item(face(id, 150), count + ' × ' + TW.cards[id].name);
+      chest.replaceWith(image('chest-open', 'opened' + (out.arena ? ' small' : '')), loot);
+      if (out.arena) { const up = el('div', 'newArena'), k = el('canvas'); k.width = 640; k.height = 170; TW.art.scene(k, out.arena.id); up.append(k, el('b', '', 'New arena: ' + out.arena.name)); box.append(up); }
+      buttons(true);
+      const n = upgradable().length; $('home').textContent = n ? 'Menu: ' + plural(n, 'upgrade') + ' ready' : 'Menu';
+    };
+  }
+
+  let repaint = 0;
+  TW.sprites.onLoad((name) => { if (!name.endsWith('-card')) return; clearTimeout(repaint); repaint = setTimeout(() => { for (const id of ['menu', 'practice', 'decks']) if (!$(id).hidden) show(id); }, 30); }); // swap stand-in pictures for finished ones
+  prepare();
+  if (navigator.storage && navigator.storage.persist) addEventListener('pointerup', () => navigator.storage.persist().catch(() => {}), { once: true }); // ask the browser to keep the save
+  TW.menus = { show, face, trophyBattle, practiceBattle, settle, reward };
+})();

@@ -7,6 +7,7 @@
   const DT = 1 / 30;
   const REGULATION = 180, OVERTIME = 120, DOUBLE_AT = 120;
   const ELIXIR_MAX = 10, ELIXIR_START = 5, ELIXIR_TIME = 2.8, DEPLOY_TIME = 1, SHOT_SPEED = 11;
+  const PER_LEVEL = 1.07; // each Card Level adds 7% health and damage
   const SLOWED = 0.6; // how fast a slowed fighter moves and strikes
 
   const TOWER = {
@@ -27,8 +28,10 @@
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const gap = (a, b) => dist(a, b) - a.r - b.r;
   const alive = (e) => e && e.hp > 0;
+  const atLevel = (value, level) => Math.round(value * Math.pow(PER_LEVEL, (level || 1) - 1));
 
-  function create({ seed = Date.now(), decks = [TW.starterDeck, TW.starterDeck] } = {}) {
+  /* `levels`: for each side, Card Levels by Card (1 where missing). Towers are as strong as the Deck's average Card. */
+  function create({ seed = Date.now(), decks = [TW.starterDeck, TW.starterDeck], levels = [{}, {}] } = {}) {
     const m = {
       t: 0, phase: 'regulation', winner: null, reason: '', random: rng(seed), nextId: 1,
       entities: [], shots: [], spells: [], patches: [], events: [], sides: [],
@@ -39,7 +42,7 @@
         const j = Math.floor(m.random() * (i + 1));
         [cycle[i], cycle[j]] = [cycle[j], cycle[i]];
       }
-      m.sides.push({ elixir: ELIXIR_START, hand: cycle.slice(0, 4), queue: cycle.slice(4), towersTaken: 0 });
+      m.sides.push({ elixir: ELIXIR_START, hand: cycle.slice(0, 4), queue: cycle.slice(4), towersTaken: 0, levels: levels[s], towerLevel: decks[s].reduce((n, id) => n + (levels[s][id] || 1), 0) / decks[s].length });
       addTower(m, s, 'side', 3.5, 25.5);
       addTower(m, s, 'side', 14.5, 25.5);
       addTower(m, s, 'king', 9, 29);
@@ -48,8 +51,8 @@
   }
 
   function addTower(m, side, tower, x, y) {
-    const d = TOWER[tower];
-    add(m, { side, kind: 'tower', tower, x, y: side ? H - y : y, r: d.r, hp: d.hp, dmg: d.dmg, hitTime: d.hitTime, range: d.range, sight: d.range, hitsAir: true, shot: 'bolt', asleep: tower === 'king', deploy: 0, speed: 0, mass: 1e9 });
+    const d = TOWER[tower], level = m.sides[side].towerLevel;
+    add(m, { side, kind: 'tower', tower, x, y: side ? H - y : y, r: d.r, hp: atLevel(d.hp, level), dmg: atLevel(d.dmg, level), hitTime: d.hitTime, range: d.range, sight: d.range, hitsAir: true, shot: 'bolt', asleep: tower === 'king', deploy: 0, speed: 0, mass: 1e9 });
   }
 
   function add(m, e) {
@@ -76,7 +79,7 @@
   }
 
   function play(m, side, handIndex, x, y) {
-    const s = m.sides[side], id = s.hand[handIndex], c = TW.cards[id];
+    const s = m.sides[side], id = s.hand[handIndex], c = TW.cards[id], level = s.levels[id] || 1;
     if (m.phase === 'over' || !c) return { ok: false, why: 'over' };
     if (s.elixir < c.cost) return { ok: false, why: 'elixir' };
     if (!canPlace(m, side, id, x, y)) return { ok: false, why: 'place' };
@@ -85,20 +88,20 @@
     s.queue.push(id);
     m.events.push({ type: 'play', side, card: id, x, y });
     if (c.type === 'spell') {
-      m.spells.push({ side, card: id, x, y, radius: c.radius, left: c.delay, total: c.delay });
+      m.spells.push({ side, card: id, level, x, y, radius: c.radius, left: c.delay, total: c.delay });
       return { ok: true };
     }
-    field(m, side, c, c.count, x, y, DEPLOY_TIME);
+    field(m, side, c, level, c.count, x, y, DEPLOY_TIME);
     return { ok: true };
   }
 
   /* Put a Card's fighters (or Building) on the Battlefield. */
-  function field(m, side, c, count, x, y, deploy) {
+  function field(m, side, c, level, count, x, y, deploy) {
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + (count === 2 ? 0 : -Math.PI / 2), spread = count > 1 ? 0.5 + count * 0.08 : 0;
       add(m, {
-        side, kind: c.type, card: c.id, x: clamp(x + Math.cos(a) * spread, 0.5, W - 0.5), y: clamp(y + Math.sin(a) * spread, 0.5, H - 0.5),
-        r: c.r, hp: c.hp, dmg: c.dmg, hitTime: c.hitTime, range: c.range, sight: c.sight, speed: c.speed, mass: c.mass,
+        side, kind: c.type, card: c.id, level, x: clamp(x + Math.cos(a) * spread, 0.5, W - 0.5), y: clamp(y + Math.sin(a) * spread, 0.5, H - 0.5),
+        r: c.r, hp: atLevel(c.hp, level), dmg: atLevel(c.dmg, level), hitTime: c.hitTime, range: c.range, sight: c.sight, speed: c.speed, mass: c.mass,
         air: c.air, hitsAir: c.hitsAir, buildingsOnly: c.buildingsOnly, shot: c.shot, splash: c.splash, slow: c.slow, around: c.around,
         charge: c.charge, spawn: c.spawn, spawnIn: 1, life: c.life, deploy,
       });
@@ -217,7 +220,7 @@
     }
     if (e.spawn) {
       e.spawnIn -= DT;
-      if (e.spawnIn <= 0) { e.spawnIn = e.spawn.every; field(m, e.side, TW.cards[e.spawn.card], e.spawn.count, e.x, e.y + (e.side ? 1 : -1) * (e.r + 0.4), 0.4); }
+      if (e.spawnIn <= 0) { e.spawnIn = e.spawn.every; field(m, e.side, TW.cards[e.spawn.card], e.level, e.spawn.count, e.x, e.y + (e.side ? 1 : -1) * (e.r + 0.4), 0.4); }
       return;
     }
     if (e.asleep) return;
@@ -325,8 +328,8 @@
       s.left -= DT;
       if (s.left > 0) continue;
       const c = TW.cards[s.card];
-      if (c.lasts) { m.patches.push({ side: s.side, card: s.card, x: s.x, y: s.y, radius: c.radius, left: c.lasts, total: c.lasts, tick: 0 }); m.events.push({ type: 'grow', card: s.card, x: s.x, y: s.y }); continue; }
-      for (const e of m.entities) if (e.side !== s.side && alive(e) && dist(e, s) <= s.radius + e.r) hurt(m, e, e.kind === 'tower' ? c.towerDmg : c.dmg);
+      if (c.lasts) { m.patches.push({ side: s.side, card: s.card, level: s.level, x: s.x, y: s.y, radius: c.radius, left: c.lasts, total: c.lasts, tick: 0 }); m.events.push({ type: 'grow', card: s.card, x: s.x, y: s.y }); continue; }
+      for (const e of m.entities) if (e.side !== s.side && alive(e) && dist(e, s) <= s.radius + e.r) hurt(m, e, atLevel(e.kind === 'tower' ? c.towerDmg : c.dmg, s.level));
       m.events.push({ type: 'spellHit', card: s.card, x: s.x, y: s.y, radius: s.radius });
     }
     m.spells = m.spells.filter((s) => s.left > 0);
@@ -337,7 +340,7 @@
       for (const e of m.entities) {
         if (e.side === s.side || !alive(e) || (e.air && c.groundOnly) || dist(e, s) > s.radius + e.r) continue;
         if (e.kind === 'troop') e.slowUntil = Math.max(e.slowUntil, m.t + 0.2);
-        if (bite) hurt(m, e, e.kind === 'tower' ? c.towerDmg : c.dmg);
+        if (bite) hurt(m, e, atLevel(e.kind === 'tower' ? c.towerDmg : c.dmg, s.level));
       }
     }
     m.patches = m.patches.filter((s) => s.left > 0);
@@ -362,6 +365,7 @@
       }
     }
   }
+  const concede = (m, side) => { if (m.phase !== 'over') finish(m, 1 - side, 'quit'); };
   function finish(m, winner, reason) {
     m.phase = 'over';
     m.winner = winner;
@@ -376,11 +380,12 @@
     const fx = (x) => (side ? W - x : x), fy = (y) => (side ? H - y : y);
     return {
       t: m.t, elixir: m.sides[side].elixir, hand: m.sides[side].hand.slice(), rate: elixirRate(m),
+      atLevel: (card, value) => atLevel(value, m.sides[side].levels[card]), // its own Cards' strength
       entities: m.entities.map((e) => ({ id: e.id, mine: e.side === side, kind: e.kind, tower: e.tower, card: e.card, x: fx(e.x), y: fy(e.y), hp: e.hp, maxHp: e.maxHp, air: !!e.air, buildingsOnly: !!e.buildingsOnly, speed: e.speed })),
       canPlace: (card, x, y) => canPlace(m, side, card, fx(x), fy(y)),
       toBattle: (x, y) => ({ x: fx(x), y: fy(y) }),
     };
   }
 
-  TW.battle = { W, H, BANK_TOP, BANK_BOT, BRIDGES, BRIDGE_HALF, DT, ELIXIR_MAX, charging, create, step, play, canPlace, sideTowerUp, elixirRate, timeLeft, viewFor, rng };
+  TW.battle = { W, H, BANK_TOP, BANK_BOT, BRIDGES, BRIDGE_HALF, DT, ELIXIR_MAX, atLevel, charging, create, step, play, concede, canPlace, sideTowerUp, elixirRate, timeLeft, viewFor, rng };
 })();

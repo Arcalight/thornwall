@@ -96,8 +96,8 @@ _Avoid_: Battlefield (that is the ground itself), league
 The reward for winning a Battle, opened immediately. Holds gold and Card copies.
 
 **Card Level**:
-How strong the Player's version of a Card is, raised with gold and copies of that Card.
+How strong the Player's version of a Card is, raised with gold and copies of that Card. Runs from 1 to 8.
 _Avoid_: Rank
 
 **Practice**:
-A Battle at a difficulty the Player picks, with no Trophies at stake.
+A Battle at a difficulty the Player picks, with no Trophies at stake and every Card open at Level 1.

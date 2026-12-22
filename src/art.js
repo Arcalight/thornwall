@@ -211,29 +211,75 @@
     c.restore();
   }
 
-  /* Ground, river, bridges and the forest edge, painted once per layout. `v` maps tiles to pixels. */
-  function ground(c, v, width, height) {
-    const rand = TW.battle.rng(11), { W, H, BRIDGES, BRIDGE_HALF } = TW.battle, X = v.x, Y = v.y, t = v.tx;
-    c.fillStyle = '#2f6b3b'; c.fillRect(0, 0, width, height);
-    for (let i = 0; i < 260; i++) { c.fillStyle = ['#2a6136', '#357744', '#3f8a4c'][i % 3]; c.beginPath(); c.arc(rand() * width, rand() * height, t * (0.7 + rand() * 0.9), 0, 7); c.fill(); }
-    c.fillStyle = '#235230'; c.beginPath(); c.roundRect(X(0) - 5, Y(0) - 5, X(W) - X(0) + 10, Y(H) - Y(0) + 14, t); c.fill();
+  /* How each Arena looks. `trees` surround the Battlefield; `extras` are scattered where nobody walks much. */
+  const THEMES = {
+    meadow: { trees: ['#2f6b3b', '#2a6136', '#357744', '#3f8a4c'], edge: '#235230', grass: ['#8fd05a', '#99d963'], path: '#d9c184', tuft: '#74b845', flowers: ['#fff', '#ffe27a', '#ffb3d1'], bank: '#b49458', water: '#3fb2e8', deep: '#2b93cc', plank: '#b77a45', post: '#8d5a34' },
+    orchard: { trees: ['#a8541f', '#96461a', '#c26a24', '#d98a2e'], edge: '#6e3416', grass: ['#d3b24e', '#dcbd5a'], path: '#b98a52', tuft: '#b48f35', flowers: ['#d9512c', '#f08a2c', '#a8341f'], bank: '#8c6236', water: '#3f9fc4', deep: '#2f82a6', plank: '#a4623a', post: '#743f22' },
+    snow: { trees: ['#54809c', '#4a7490', '#6f9bb5', '#e6f1f8'], edge: '#3b6078', grass: ['#dbe9f3', '#e6f1f8'], path: '#b9c9d8', tuft: '#c3d6e4', flowers: ['#fff', '#fff', '#b8dcf2'], bank: '#9db4c6', water: '#62b9e0', deep: '#4a9dc9', plank: '#8f6b52', post: '#64493a' },
+    night: { trees: ['#1d2b52', '#182546', '#243664', '#2d4377'], edge: '#121c38', grass: ['#4b8278', '#528b80'], path: '#8a8597', tuft: '#3d7068', flowers: ['#ffe27a', '#c9a2ff', '#8ff0e0'], bank: '#3c4a68', water: '#4657c2', deep: '#3645a0', plank: '#76587a', post: '#4e3857' },
+  };
+  const extras = {
+    meadow(c, p, rand, at) {
+      for (const [x, y, s] of [[0.8, 14, 1], [6.6, 18.3, 0.8], [11.8, 13.7, 0.7], [17.2, 18.4, 1], [0.9, 31.2, 1.1], [17.2, 0.9, 1]]) at(x, y, s, () => { p.oval(0, 0.1, 0.55, 0.22, 'rgba(30,60,20,.25)', false); p.oval(-0.12, -0.16, 0.42, 0.32, '#b9b6c6'); p.oval(0.3, -0.04, 0.24, 0.19, '#a5a2b5'); p.oval(-0.2, -0.38, 0.3, 0.12, '#6fbf4b', false); });
+      for (let i = 0; i < 26; i++) { const x = rand() * 18, y = rand() * 32; at(x, y, 1, () => { for (let k = 0; k < 5; k++) p.oval(Math.cos(k * 1.26) * 0.13, Math.sin(k * 1.26) * 0.1, 0.085, 0.07, i % 3 ? '#fff' : '#ffb3d1', false); p.oval(0, 0, 0.07, 0.055, '#ffcf4a', false); }); }
+    },
+    orchard(c, p, rand, at) {
+      for (let i = 0; i < 90; i++) at(rand() * 18, rand() * 32, 1, () => p.turned(0, 0, rand() * 6, () => p.oval(0, 0, 0.17, 0.08, ['#d9512c', '#f08a2c', '#a8341f', '#f4b731'][i % 4], false)));
+      for (const [x, y, s] of [[0.9, 31.2, 1], [1.9, 31.4, 0.7], [17.2, 0.9, 0.9], [0.8, 18.2, 0.7], [17.2, 13.8, 0.8], [9, 18.1, 0.6]]) at(x, y, s, () => {
+        p.oval(0, 0.12, 0.62, 0.3, 'rgba(60,30,10,.3)', false); p.oval(-0.3, -0.25, 0.32, 0.36, '#e8731f'); p.oval(0.3, -0.25, 0.32, 0.36, '#e8731f'); p.oval(0, -0.23, 0.32, 0.4, '#ff9133'); p.line([[0, -0.6], [0.08, -0.82]], '#4f7a2c', 0.13);
+      });
+    },
+    snow(c, p, rand, at) {
+      for (let i = 0; i < 26; i++) at(rand() * 18, rand() * 32, 1, () => p.oval(0, 0, 0.5 + rand() * 0.8, 0.16 + rand() * 0.16, 'rgba(255,255,255,.8)', false));
+      for (const [x, y, s] of [[1.2, 15.8, 1], [6.4, 16.3, 1.3], [9.2, 15.7, 0.9], [11.6, 16.4, 1.1], [17, 16.2, 1]]) at(x, y, s, () => { p.poly([[-0.8, 0.02], [-0.4, -0.24], [0.35, -0.2], [0.8, 0.05], [0.3, 0.28], [-0.45, 0.26]], '#bcdff2', false); p.poly([[-0.8, -0.05], [-0.4, -0.31], [0.35, -0.27], [0.8, -0.02], [0.3, 0.2], [-0.45, 0.18]], '#f4fbff', false); });
+      for (const [x, y, s] of [[0.8, 31.4, 1], [17.3, 1.6, 0.9], [0.7, 14.2, 0.75], [17.3, 18.8, 0.8]]) at(x, y, s, () => {
+        p.oval(0, 0.1, 0.6, 0.22, 'rgba(60,90,120,.3)', false);
+        for (const [w, b, h] of [[0.62, 0, 0.75], [0.5, -0.42, 0.7], [0.36, -0.82, 0.65]]) { p.poly([[-w, b], [0, b - h], [w, b]], '#3f7f78'); p.poly([[-w * 0.45, b - h * 0.55], [0, b - h], [w * 0.45, b - h * 0.55], [0, b - h * 0.4]], '#fff', false); }
+      });
+    },
+    night(c, p, rand, at) {
+      const glow = (r, color) => { const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, color); g.addColorStop(1, color.slice(0, 7) + '00'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); };
+      for (let i = 0; i < 40; i++) at(rand() * 18, rand() * 32, 1, () => glow(0.35, i % 3 ? '#ffe27acc' : '#8ff0e0cc'));
+      for (const [x, y, s] of [[0.8, 30.9, 1], [1.7, 31.3, 0.7], [17.1, 1.4, 0.9], [9, 18.2, 0.6], [16.4, 31.3, 0.7]]) at(x, y, s, () => {
+        glow(1.8, '#8ff0e077'); p.box(-0.13, -0.45, 0.26, 0.5, 0.1, '#e8e2f5'); p.oval(0, -0.52, 0.5, 0.32, '#38c5b4'); for (const [a, b] of [[-0.24, -0.55], [0.05, -0.68], [0.25, -0.5]]) p.oval(a, b, 0.07, 0.055, '#d5fff7', false);
+      });
+      for (const [x, y] of [[0.7, 14], [17.3, 14], [0.7, 18.6], [17.3, 18.6]]) at(x, y, 1, () => {
+        c.save(); c.translate(0, -1.15); glow(2.6, '#ffcf6a88'); c.restore();
+        p.line([[0, 0], [0, -1.6]], INK, 0.2); p.line([[0, 0], [0, -1.6]], '#5b4468', 0.1); p.box(-0.22, -1.42, 0.44, 0.52, 0.1, '#ffd873'); p.poly([[-0.32, -1.4], [0, -1.72], [0.32, -1.4]], '#5b4468');
+      });
+    },
+  };
+
+  /* Ground, river, bridges and the trees around, painted once per layout. `v` maps tiles to pixels. */
+  function ground(c, v, width, height, arena) {
+    const rand = TW.battle.rng(11), { W, H, BRIDGES, BRIDGE_HALF } = TW.battle, X = v.x, Y = v.y, t = v.tx, look = THEMES[arena] || THEMES.meadow;
+    c.fillStyle = look.trees[0]; c.fillRect(0, 0, width, height);
+    for (let i = 0; i < 260; i++) { c.fillStyle = look.trees[1 + (i % 3)]; c.beginPath(); c.arc(rand() * width, rand() * height, t * (0.7 + rand() * 0.9), 0, 7); c.fill(); }
+    c.fillStyle = look.edge; c.beginPath(); c.roundRect(X(0) - 5, Y(0) - 5, X(W) - X(0) + 10, Y(H) - Y(0) + 14, t); c.fill();
     c.save(); c.beginPath(); c.roundRect(X(0), Y(0), X(W) - X(0), Y(H) - Y(0), t * 0.8); c.clip();
-    for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) { c.fillStyle = (i + j) % 2 ? '#8fd05a' : '#99d963'; c.fillRect(X(i), Y(j), t + 1, v.ty + 1); }
-    c.lineCap = 'round'; c.strokeStyle = '#d9c184'; c.lineWidth = t * 1.7; c.globalAlpha = 0.75;
+    for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) { c.fillStyle = look.grass[(i + j + 1) % 2]; c.fillRect(X(i), Y(j), t + 1, v.ty + 1); }
+    c.lineCap = 'round'; c.strokeStyle = look.path; c.lineWidth = t * 1.7; c.globalAlpha = 0.75;
     for (const b of BRIDGES) { c.beginPath(); c.moveTo(X(b), Y(6)); c.lineTo(X(b), Y(26)); c.stroke(); }
     for (const y of [6.3, 25.7]) { c.beginPath(); c.moveTo(X(3.5), Y(y)); c.quadraticCurveTo(X(9), Y(y < 16 ? 3 : 29), X(14.5), Y(y)); c.stroke(); }
     c.globalAlpha = 1;
-    for (let i = 0; i < 80; i++) { const x = rand() * W, y = rand() * H; c.fillStyle = i % 4 ? '#74b845' : ['#fff', '#ffe27a', '#ffb3d1'][i % 3]; c.beginPath(); c.ellipse(X(x), Y(y), t * (i % 4 ? 0.13 : 0.08), t * 0.07, 0, 0, 7); c.fill(); }
-    c.fillStyle = '#b49458'; c.fillRect(X(0), Y(15) - t * 0.18, X(W) - X(0), Y(17) - Y(15) + t * 0.36);
-    c.fillStyle = '#3fb2e8'; c.fillRect(X(0), Y(15), X(W) - X(0), Y(17) - Y(15));
-    c.fillStyle = '#2b93cc'; c.fillRect(X(0), Y(15), X(W) - X(0), t * 0.22);
+    for (let i = 0; i < 80; i++) { const x = rand() * W, y = rand() * H; c.fillStyle = i % 4 ? look.tuft : look.flowers[i % 3]; c.beginPath(); c.ellipse(X(x), Y(y), t * (i % 4 ? 0.13 : 0.08), t * 0.07, 0, 0, 7); c.fill(); }
+    c.fillStyle = look.bank; c.fillRect(X(0), Y(15) - t * 0.18, X(W) - X(0), Y(17) - Y(15) + t * 0.36);
+    c.fillStyle = look.water; c.fillRect(X(0), Y(15), X(W) - X(0), Y(17) - Y(15));
+    c.fillStyle = look.deep; c.fillRect(X(0), Y(15), X(W) - X(0), t * 0.22);
+    extras[arena in extras ? arena : 'meadow'](c, pen(c), rand, (x, y, s, fn) => { c.save(); c.translate(X(x), Y(y)); c.scale(t * s, t * s); pen(c); fn(); c.restore(); });
     c.restore();
     for (const b of BRIDGES) {
       const l = X(b - BRIDGE_HALF - 0.15), w = X(b + BRIDGE_HALF + 0.15) - l, y0 = Y(14.75), h = Y(17.25) - y0;
-      c.lineWidth = Math.max(1.5, t * 0.08); c.strokeStyle = INK; c.fillStyle = '#b77a45'; c.beginPath(); c.roundRect(l, y0, w, h, 3); c.fill(); c.stroke();
+      c.lineWidth = Math.max(1.5, t * 0.08); c.strokeStyle = INK; c.fillStyle = look.plank; c.beginPath(); c.roundRect(l, y0, w, h, 3); c.fill(); c.stroke();
       for (let i = 1; i < 7; i++) { c.globalAlpha = 0.35; c.beginPath(); c.moveTo(l, y0 + (h * i) / 7); c.lineTo(l + w, y0 + (h * i) / 7); c.stroke(); c.globalAlpha = 1; }
-      for (const x of [l, l + w]) { c.fillStyle = '#8d5a34'; c.beginPath(); c.roundRect(x - t * 0.13, y0 - t * 0.3, t * 0.26, h + t * 0.4, 3); c.fill(); c.stroke(); }
+      for (const x of [l, l + w]) { c.fillStyle = look.post; c.beginPath(); c.roundRect(x - t * 0.13, y0 - t * 0.3, t * 0.26, h + t * 0.4, 3); c.fill(); c.stroke(); }
     }
+  }
+
+  /* The river crossing of an Arena, filling a canvas: its picture on the menu. */
+  function scene(canvas, arena) {
+    const { W } = TW.battle, t = canvas.width / (W - 0.6), k = canvas.getContext('2d'), v = { tx: t, ty: t * 0.8, x: (x) => (x - 0.3) * t, y: (y) => canvas.height / 2 + (y - 16.2) * t * 0.8 };
+    ground(k, v, canvas.width, canvas.height, arena);
   }
 
   function cardFace(canvas, id) {
@@ -252,5 +298,5 @@
     })[id]();
   }
 
-  TW.art = { figure, tower, ground, cardFace, TEAM, INK };
+  TW.art = { figure, tower, ground, scene, cardFace, TEAM, INK };
 })();

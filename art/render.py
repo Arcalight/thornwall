@@ -20,6 +20,8 @@ sys.path.insert(0, HERE)
 import bpy
 from PIL import Image, ImageFilter
 import kit
+import spells
+import things
 
 OUT, DATA = os.path.join(HERE, '..', 'sprites'), os.path.join(HERE, '..', 'src', 'sprite-data.js')
 TEAMS = {'blue': {'main': '#2f7bff', 'dark': '#1f56c4', 'light': '#a9d0ff'}, 'red': {'main': '#ee2f3a', 'dark': '#a81f35', 'light': '#ffc2ba'}}
@@ -48,7 +50,7 @@ def picture(name, draw):
     scene = kit.stage(420, 2.9, 0.95, ELEVATION)
     draw()
     card = outline(shot(scene, os.path.join(tempfile.mkdtemp(), 'f.png')), 3)
-    card.crop(card.getbbox()).save(os.path.join(OUT, name + '-card.webp'), quality=84, method=6)
+    card.crop(card.getbbox()).save(os.path.join(OUT, name + ('-card.webp' if name in spells.PICTURES else '.webp')), quality=84, method=6)
 
 
 def character(name):
@@ -98,12 +100,12 @@ def character(name):
 
 
 def main(names):
-    import spells
+    pictures = {**spells.PICTURES, **things.PICTURES}
     os.makedirs(OUT, exist_ok=True)
-    for name in names or spells.PICTURES:
-        if name in spells.PICTURES:
-            picture(name, spells.PICTURES[name])
-    for name in [n for n in names or CAST if n not in spells.PICTURES]:
+    for name in names or pictures:
+        if name in pictures:
+            picture(name, pictures[name])
+    for name in [n for n in names or CAST if n not in pictures]:
         numbers, data = character(name)[1], {}
         if os.path.exists(DATA): # read afresh each time, so several of these can run side by side
             data = json.loads(re.search(r'spriteData = (\{.*\});', open(DATA).read(), re.S).group(1))

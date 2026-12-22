@@ -5,7 +5,7 @@
   const canvas = document.getElementById('field'), c = canvas.getContext('2d');
   const backdrop = document.createElement('canvas');
   const v = { tx: 20, ty: 16, left: 0, top: 0, x: (t) => v.left + t * v.tx, y: (t) => v.top + t * v.ty };
-  let dpr = 1, fx = [], shake = 0, banner = null, clock = 0, frameTime = 0;
+  let dpr = 1, fx = [], shake = 0, banner = null, clock = 0, frameTime = 0, arena = 'meadow';
 
   function layout() {
     dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -18,7 +18,7 @@
     v.top = head + (room - (H + 2.6) * v.ty) / 2 + 2.1 * v.ty; // headroom for the far King Tower
     const b = backdrop.getContext('2d');
     b.setTransform(dpr, 0, 0, dpr, 0, 0);
-    TW.art.ground(b, v, w, h);
+    TW.art.ground(b, v, w, h, arena);
   }
 
   const toTile = (px, py) => ({ x: (px - v.left) / v.tx, y: (py - v.top) / v.ty });
@@ -45,9 +45,10 @@
     } else if (e.type === 'over') banner = null;
     else if (e.type === 'double') say('Double Elixir!');
     else if (e.type === 'overtime') say('Overtime! Next Tower wins');
+    else if (e.type === 'say') say(e.text);
   }
   const say = (text) => { banner = { text, age: 0 }; };
-  function reset() { fx = []; shake = 0; banner = null; }
+  function reset(where) { arena = where || arena; fx = []; shake = 0; banner = null; }
 
   const shadow = (x, y, r, a) => { c.fillStyle = 'rgba(30,50,25,' + (a || 0.28) + ')'; c.beginPath(); c.ellipse(v.x(x), v.y(y), r * v.tx, r * v.tx * 0.55, 0, 0, 7); c.fill(); };
 
