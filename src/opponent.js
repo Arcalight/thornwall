@@ -2,10 +2,11 @@
    what is on the Battlefield. In that view its home is always the bottom (large y). */
 (function () {
   const TW = (window.Thornwall = window.Thornwall || {});
+  /* `notice` is the chance of ever reacting to a given enemy fighter; the rest walk by unanswered. */
   const LEVELS = {
-    easy: { think: 2.4, react: 2.2, slip: 0.4, attackAt: 9.5, spells: false, pushes: false },
-    medium: { think: 1.3, react: 1.1, slip: 0.12, attackAt: 8, spells: true, pushes: true },
-    hard: { think: 0.55, react: 0.45, slip: 0, attackAt: 7, spells: true, pushes: true },
+    easy: { think: 2.4, react: 2.2, notice: 0.4, slip: 0.4, attackAt: 9.5, spells: false, pushes: false },
+    medium: { think: 1.3, react: 1.1, notice: 1, slip: 0.12, attackAt: 8, spells: true, pushes: true },
+    hard: { think: 0.55, react: 0.45, notice: 1, slip: 0, attackAt: 7, spells: true, pushes: true },
   };
   const LANES = [3.5, 14.5];
   const laneOf = (x) => (x < 9 ? 0 : 1);
@@ -17,7 +18,7 @@
     let next = 1.5 + rand();
 
     function think(v) {
-      for (const e of v.entities) if (!e.mine && e.kind !== 'tower' && !seen.has(e.id)) seen.set(e.id, v.t);
+      for (const e of v.entities) if (!e.mine && e.kind !== 'tower' && !seen.has(e.id)) seen.set(e.id, L.notice < 1 && rand() >= L.notice ? Infinity : v.t);
       if (v.t < next) return null;
       next = v.t + L.think * (0.7 + rand() * 0.6);
       const foes = v.entities.filter((e) => !e.mine && e.kind !== 'tower' && v.t - seen.get(e.id) >= L.react);

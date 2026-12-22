@@ -74,6 +74,34 @@
     eq(v.entities.find((e) => e.mine && e.tower === 'king').y, 29);
   });
 
+  /* Someone new to the game: drops a random Card near an attacker, or at a random bridge once Elixir builds up. */
+  function beginner(seed) {
+    const r = B.rng(seed);
+    let next = 2;
+    return (v) => {
+      if (v.t < next) return null;
+      next = v.t + 3 * (0.6 + r() * 0.8);
+      const can = v.hand.filter((id) => TW.cards[id].type === 'troop' && TW.cards[id].cost <= v.elixir), id = can[Math.floor(r() * can.length)];
+      const foe = v.entities.find((e) => !e.mine && e.kind === 'troop' && e.y > 16);
+      if (!id || (!foe && v.elixir < 7)) return null;
+      const x = foe ? foe.x : B.BRIDGES[r() < 0.5 ? 0 : 1], y = foe ? Math.max(18, Math.min(24, foe.y + 2)) : 18;
+      return { hand: v.hand.indexOf(id), x, y };
+    };
+  }
+  test('a beginner usually destroys a tower on easy before time runs out', () => {
+    let took = 0;
+    for (let i = 0; i < 20; i++) {
+      const m = B.create({ seed: 300 + i }), me = beginner(700 + i), foe = TW.opponent.create({ level: 'easy', seed: 500 + i });
+      while (m.phase === 'regulation' && !m.sides[0].towersTaken) {
+        [me, foe.think].forEach((think, s) => { const p = think(B.viewFor(m, s)); if (p) B.play(m, s, p.hand, p.x, p.y); });
+        B.step(m); m.events.length = 0;
+      }
+      if (m.sides[0].towersTaken) took++;
+    }
+    info('beginner v easy: tower within three minutes in ' + took + ' of 20');
+    eq(took >= 12, true);
+  });
+
   function duel(a, b, seed) {
     const m = B.create({ seed }), ops = [a, b].map((level, i) => TW.opponent.create({ level, seed: seed * 7 + i }));
     const still = new Map(); let stuck = 0, plays = 0, most = 0;
