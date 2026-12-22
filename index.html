@@ -45,7 +45,7 @@
   </div>
   <div class="deckbox"><h2>Your deck</h2><div id="deck" class="cards"></div><p id="about">Tap a card to see what it does.</p><button class="plain" id="edit">Change deck</button></div>
   <p class="how">Drag a card onto your half, or tap a card and then a spot. Each one costs elixir.</p>
-  <button class="plain mute"></button>
+  <div class="row"><button class="plain mute"></button><button class="plain tune"></button></div>
 </section>
 
 <section id="decks" class="sheet" hidden>
@@ -59,7 +59,7 @@
 <section id="paused" class="sheet dim" hidden>
   <h2>Paused</h2>
   <button class="big easy" id="resume">Resume</button>
-  <button class="plain mute"></button>
+  <div class="row"><button class="plain mute"></button><button class="plain tune"></button></div>
   <button class="plain" id="quit">Quit battle</button>
 </section>
 
@@ -77,6 +77,7 @@
 <script src="src/sprite-data.js"></script>
 <script src="src/sprites.js"></script>
 <script src="src/sound.js"></script>
+<script src="src/music.js"></script>
 <script src="src/screen.js"></script>
 <script src="src/main.js"></script>
 </body>

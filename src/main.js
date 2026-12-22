@@ -47,18 +47,20 @@
   TW.sprites.onLoad((name) => { if (!name.endsWith('-card')) return; clearTimeout(repaint); repaint = setTimeout(() => { paintDeck(); shown.length = 0; }, 30); }); // swap stand-in pictures for finished ones
   document.querySelectorAll('[data-level]').forEach((b) => (b.onclick = () => start(b.dataset.level)));
   $('again').onclick = () => start(level);
-  $('home').onclick = $('quit').onclick = () => { match = null; running = false; show('menu'); };
+  $('home').onclick = $('quit').onclick = () => { match = null; running = false; show('menu'); TW.music.scene('menu'); };
   $('pause').onclick = pause;
-  $('resume').onclick = () => { show(null); running = true; last = 0; };
+  $('resume').onclick = () => { show(null); running = true; last = 0; TW.music.hush(false); };
   const paintMute = () => document.querySelectorAll('.mute').forEach((b) => { b.textContent = TW.sound.muted ? 'Sound: off' : 'Sound: on'; });
   document.querySelectorAll('.mute').forEach((b) => (b.onclick = () => { TW.sound.toggle(); paintMute(); TW.sound.play('tap'); }));
-  paintMute();
+  const paintTune = () => document.querySelectorAll('.tune').forEach((b) => { b.textContent = TW.music.off ? 'Music: off' : 'Music: on'; });
+  document.querySelectorAll('.tune').forEach((b) => (b.onclick = () => { TW.music.toggle(); paintTune(); TW.sound.play('tap'); }));
+  paintMute(); paintTune(); TW.music.scene('menu');
   addEventListener('pointerdown', TW.sound.wake, true);
   addEventListener('pointerup', TW.sound.wake, true);
 
   function show(id) { for (const s of ['menu', 'decks', 'paused', 'result']) $(s).hidden = s !== id; document.body.classList.toggle('playing', id !== 'menu' && id !== 'decks'); }
-  function pause() { if (!running) return; running = false; drop(); show('paused'); }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  function pause() { if (!running) return; running = false; drop(); show('paused'); TW.music.hush(true); }
+  document.addEventListener('visibilitychange', () => { const ctx = TW.sound.context; if (document.hidden) { pause(); if (ctx) ctx.suspend(); } else if (ctx) TW.sound.wake(); });
 
   function start(chosen) {
     level = chosen;
@@ -67,7 +69,7 @@
     foe = TW.opponent.create({ level, seed: (Math.random() * 1e9) | 0 });
     held = null; spare = 0; last = 0; shown.length = 0;
     S.reset(); show(null); S.layout(); running = true;
-    TW.sound.play('horn');
+    TW.sound.play('horn'); TW.music.scene('battle');
   }
 
   /* ---- the Hand ---- */
@@ -166,7 +168,7 @@
     const p = foe.think(B.viewFor(match, 1));
     if (p) B.play(match, 1, p.hand, p.x, p.y);
     B.step(match);
-    for (const e of match.events) { S.react(e); hear(e); if (e.type === 'over') setTimeout(finish, 1500, match); }
+    for (const e of match.events) { S.react(e); hear(e); if (e.type === 'over') { TW.music.scene(null); setTimeout(finish, 1500, match); } }
     match.events.length = 0;
   }
   function finish(ended) {
@@ -182,7 +184,7 @@
       overtime: won ? 'You took the deciding Tower in overtime.' : 'They took the deciding Tower in overtime.',
       tiebreak: won ? 'Their weakest Tower had less health than yours.' : 'Your weakest Tower had less health than theirs.',
     }[match.reason];
-    show('result');
+    show('result'); TW.music.scene('menu');
     foeDeck = TW.opponent.deck(Math.random); TW.sprites.prepare([deck, foeDeck], true);
   }
   function frame(now) {
@@ -194,6 +196,7 @@
     if (held && match.sides[0].hand[held.index] !== held.card) drop();
     S.draw(match, match.phase === 'over' ? 1 : spare / B.DT, running ? dt : 0, held);
     paintHand();
+    TW.music.rush(B.elixirRate(match) > 1 && match.phase !== 'over');
   }
   addEventListener('resize', S.layout);
   S.layout(); show('menu');

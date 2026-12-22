@@ -15,7 +15,8 @@
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (ctx.state !== 'running') ctx.resume().then(() => TW.music.update()).catch(() => {});
+    else TW.music.update();
   }
   function env(at, len, vol) {
     const g = ctx.createGain();
@@ -60,6 +61,7 @@
   }
   TW.sound = {
     wake, play,
+    get context() { return ctx; },
     get muted() { return muted; },
     toggle() { muted = !muted; try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch (e) {} return muted; },
   };

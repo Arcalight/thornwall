@@ -9,7 +9,7 @@ The owner tries each stage on their phone before the next one starts.
 1. **Playable battle with stand-in art** (done): Practice at three difficulties
 2. All 16 Cards with stand-in art, and a Deck picker (done)
 3. One trial Blender character, the Bear (done)
-4. **Final art for all 16 Cards and the Towers** (current), plus music
+4. **Final art for all 16 Cards and the Towers** (current), plus music (`music/compose.py` holds the notes and renders the loops)
 5. Trophies, 4 Arenas, instant Chests, gold, Card Levels, unlocks
 
 ## The 16 Cards

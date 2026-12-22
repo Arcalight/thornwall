@@ -59,6 +59,7 @@ h1 { font-size: min(17vw, 76px); } .sheet > h2 { font-size: 52px; }
 #swap { min-height: 42px; max-width: 380px; font-size: 15px; }
 #about { margin-top: 12px; font-size: 15px; }
 .how { max-width: 360px; font-size: 15px; }
+.row { display: flex; gap: 10px; }
 .plain { min-height: 44px; padding: 8px 18px; border-radius: 12px; background: rgba(255, 244, 220, .16); }
 @media (max-height: 700px) { #hand { max-width: 380px; } .sheet { gap: 10px; } .cards { grid-template-columns: repeat(8, 1fr); gap: 7px; } .mini i { transform: scale(.75); } }
 #decks .cards { grid-template-columns: repeat(4, 1fr); gap: 12px 10px; } #decks .mini i { transform: none; }
