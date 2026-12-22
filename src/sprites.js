@@ -20,7 +20,7 @@
   function prepare(decks, keepOld) {
     const keep = new Set();
     decks.forEach((deck, side) => {
-      const ids = deck.concat('sidetower', 'kingtower', deck.includes('burrow') ? 'rabbit' : []);
+      const ids = deck.concat('sidetower', 'kingtower', deck.map((id) => TW.cards[id].spawn).filter(Boolean).map((s) => s.card));
       for (const id of ids) if (data[id]) keep.add(id + '-' + TEAMS[side]);
     });
     if (!keepOld) for (const name in images) if (!name.endsWith('-card') && !keep.has(name)) { if (images[name].close) images[name].close(); delete images[name]; }

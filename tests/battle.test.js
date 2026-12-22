@@ -107,8 +107,8 @@
   });
 
   const all = (m, id) => m.entities.filter((e) => e.card === id);
-  test('the pool has 16 cards and the starter deck uses eight of them', () => {
-    eq(TW.pool.length, 16); eq(TW.starterDeck.every((id) => TW.pool.includes(id)), true); eq(TW.pool.includes('rabbit'), false);
+  test('the pool has 24 cards and the starter deck uses eight of them', () => {
+    eq(TW.pool.length, 24); eq(TW.starterDeck.every((id) => TW.pool.includes(id)), true); eq(TW.pool.includes('rabbit') || TW.pool.includes('skeleton'), false);
   });
   test('the wizard blasts a whole group', () => {
     const m = B.create({ seed: 11 }); put(m, 0, 'wizard', 9, 18.5); put(m, 1, 'hedgehogs', 9, 14); run(m, 6);
@@ -151,6 +151,32 @@
   test('archers walk along the bank to reach a flyer over the river', () => {
     const m = B.create({ seed: 20 }); put(m, 0, 'archers', 3.5, 17.5); put(m, 1, 'owl', 9, 14); run(m, 1.1);
     const owl = all(m, 'owl')[0]; owl.speed = 0; owl.y = 16; owl.dmg = 0; run(m, 14); eq(owl.hp < 400, true);
+  });
+  test('pikemen hit big troops twice as hard', () => {
+    const m = B.create({ seed: 21 }); put(m, 0, 'pikemen', 9, 18.5); put(m, 1, 'bear', 9, 14); run(m, 1.1);
+    const [a, b] = all(m, 'pikemen'), bear = all(m, 'bear')[0]; b.hp = 0; bear.speed = 0; bear.x = a.x; bear.y = a.y - 1.5; while (bear.hp === 1900 && m.t < 6) B.step(m); eq(bear.hp, 1900 - 144);
+  });
+  test('gnome sappers blow up on a tower and hurt who stands by', () => {
+    const m = B.create({ seed: 22 }); put(m, 0, 'sapper', 3.5, 18); const t = tower(m, 1, 3.5); run(m, 3); put(m, 1, 'knight', 3.5, 9); run(m, 7);
+    eq(all(m, 'sapper').length, 0); eq(t.hp <= 1400 - 215, true); eq(m.entities.filter((e) => e.card === 'knight')[0].hp < 690, true);
+  });
+  test('the druid heals friends, not itself, and never above full health', () => {
+    const m = B.create({ seed: 23 }); put(m, 0, 'druid', 9, 24); put(m, 0, 'knight', 8, 24); run(m, 1.1);
+    const k = all(m, 'knight')[0], d = all(m, 'druid')[0]; k.hp = 600; d.hp = 300; run(m, 2.2); eq(k.hp > 600, true); run(m, 3); eq(k.hp, 690); eq(d.hp, 300);
+  });
+  test('the troll heals only when left alone', () => {
+    const m = B.create({ seed: 24 }); put(m, 0, 'troll', 9, 27); run(m, 1.1); const t = all(m, 'troll')[0]; t.hp = 1000; t.hurt = m.t; run(m, 1.8); eq(t.hp, 1000); run(m, 1.2); eq(t.hp > 1040, true);
+  });
+  test('the necromancer raises skeletons and still walks and fights', () => {
+    const m = B.create({ seed: 25 }); put(m, 0, 'necromancer', 9, 24); run(m, 2.5); eq(all(m, 'skeleton').length, 2); eq(all(m, 'necromancer')[0].y < 24, true); run(m, 6); eq(all(m, 'skeleton').length, 4);
+  });
+  test('the ballista strikes hard and the wyvern burns a group from the air', () => {
+    const m = B.create({ seed: 26 }); put(m, 0, 'ballista', 9, 20); put(m, 1, 'knight', 9, 14); run(m, 2.2); eq(all(m, 'knight')[0].hp, 690 - 215);
+    const n = B.create({ seed: 26 }); put(n, 0, 'wyvern', 9, 18.5); put(n, 1, 'hedgehogs', 9, 14); run(n, 7); eq(all(n, 'hedgehogs').length, 0); eq(all(n, 'wyvern')[0].hp, 760);
+  });
+  test('the war horn speeds up friends only, for a while', () => {
+    const go = (horn) => { const m = B.create({ seed: 27 }); put(m, 0, 'knight', 3.5, 20); put(m, 1, 'knight', 14.5, 12); run(m, 1.1); if (horn) put(m, 0, 'warhorn', 3.5, 20); run(m, 4.5); return all(m, 'knight').sort((a, b) => a.side - b.side).map((e) => (e.side ? e.y - 12 : 20 - e.y)); };
+    const [a, b] = go(false), [c, d] = go(true); near(c / a, 1.35, 0.07); eq(d, b);
   });
   test('opponent decks hold eight different cards with a tower attacker and answers to flyers', () => {
     const r = B.rng(1);

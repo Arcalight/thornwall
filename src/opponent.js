@@ -18,8 +18,8 @@
     out.simple = skill < 0.5;
     return out;
   }
-  const SPELL_BAR = { arrowrain: 1.9, fireball: 3, bramble: 2.2 }; // Elixir worth of Troops a Spell should catch
-  const SIEGE = ['bear', 'boar', 'catapult']; // Cards that go for Towers
+  const SPELL_BAR = { arrowrain: 1.9, fireball: 3, bramble: 2.2, warhorn: 5.5 }; // Elixir worth of Troops a Spell should catch (its own, for the War Horn)
+  const SIEGE = ['bear', 'boar', 'catapult', 'sapper']; // Cards that go for Towers
   const LANES = [3.5, 14.5];
   const laneOf = (x) => (x < 9 ? 0 : 1);
   const worth = (e) => { const c = TW.cards[e.card]; return (c.cost / c.count) * (0.4 + 0.6 * (e.hp / e.maxHp)); };
@@ -35,7 +35,7 @@
       next = v.t + L.think * (0.7 + rand() * 0.6);
       const foes = v.entities.filter((e) => !e.mine && e.kind !== 'tower' && v.t - seen.get(e.id) >= L.react);
       const mine = v.entities.filter((e) => e.mine && e.kind !== 'tower');
-      const plan = (L.spells && spell(v, foes)) || defend(v, foes, mine) || attack(v, foes, mine);
+      const plan = (L.spells && (spell(v, foes) || rally(v, mine))) || defend(v, foes, mine) || attack(v, foes, mine);
       if (!plan) return null;
       const hand = v.hand.indexOf(plan.card), spot = settle(v, plan);
       return hand < 0 || !spot ? null : Object.assign({ hand }, v.toBattle(spot.x, spot.y));
@@ -51,8 +51,16 @@
       return null;
     }
 
+    /* The War Horn, for a good crowd of its own that is about to reach a Tower. */
+    function rally(v, mine) {
+      if (!ready(v).includes('warhorn')) return null;
+      const c = TW.cards.warhorn, near = (f) => mine.filter((e) => e.kind === 'troop' && Math.hypot(e.x - f.x, e.y - f.y) <= c.radius);
+      const lead = mine.filter((e) => e.kind === 'troop' && e.y < 15 && e.y > 5).sort((a, b) => sum(near(b)) - sum(near(a)))[0];
+      return lead && sum(near(lead)) >= SPELL_BAR.warhorn ? { card: 'warhorn', x: lead.x, y: lead.y } : null;
+    }
+
     function spell(v, foes) {
-      const have = ready(v).filter((id) => TW.cards[id].type === 'spell');
+      const have = ready(v).filter((id) => TW.cards[id].type === 'spell' && !TW.cards[id].haste);
       for (const id of have) {
         const c = TW.cards[id], tower = v.entities.find((e) => !e.mine && e.kind === 'tower' && e.hp <= v.atLevel(id, c.towerDmg));
         if (tower && !c.lasts) return { card: id, x: tower.x, y: tower.y };
@@ -91,6 +99,7 @@
         card = ranked[0][1];
       }
       if (card === 'watchtower') return { card, x: lane ? 10.2 : 7.8, y: 21.5 };
+      if (card === 'ballista') return { card, x: lane ? 10.4 : 7.6, y: 22.5 };
       if (card === 'burrow') return { card, x: lane ? 11.5 : 6.5, y: 23 };
       const inward = lane ? -1 : 1;
       if (TW.cards[card].shot) return { card, x: main.x + inward * 2, y: Math.min(29, Math.max(20, main.y + 4)) };
@@ -99,12 +108,12 @@
 
     function counter(id, foe, many) {
       const c = TW.cards[id];
-      if (foe.air) return c.hitsAir ? { archers: 4, wizard: 4, owl: 3.4, watchtower: 2.5, sparrows: 2.4 }[id] || 1 : -9;
+      if (foe.air) return c.hitsAir ? { archers: 4, wizard: 4, owl: 3.4, watchtower: 2.5, sparrows: 2.4, wyvern: 3.4, ballista: foe.maxHp > 300 ? 3.2 : 1, necromancer: 2.8, druid: 2.2 }[id] || 1 : -9;
       if (SIEGE.includes(id)) return -9;
-      if (foe.buildingsOnly) return { fox: 4.6, hedgehogs: 3.4, sparrows: 3.6, watchtower: 3.6, knight: 2.4, archers: 2.6, badger: 2.8, wizard: 2.6, owl: 3, burrow: 2.6 }[id] || 1;
-      if (many >= 3) return { knight: 3, sparrows: 3, watchtower: 2.4, archers: 2.4, hedgehogs: 1.6, fox: 1.2, badger: 4.4, wizard: 4.2, owl: 3, burrow: 1.8 }[id] || 1;
-      if (['archers', 'wizard'].includes(foe.card)) return { knight: 3.2, hedgehogs: 2.6, fox: 2.8, sparrows: 1, archers: 2, badger: 3, wizard: 2.6, owl: 2.4, burrow: 1.4 }[id] || 1;
-      return { sparrows: 3, knight: 2.9, fox: 3, archers: 2.8, hedgehogs: 2.2, watchtower: 2.4, badger: 2.8, wizard: 2.6, owl: 2.8, burrow: 1.6 }[id] || 1;
+      if (foe.buildingsOnly) return { fox: 4.6, hedgehogs: 3.4, sparrows: 3.6, watchtower: 3.6, knight: 2.4, archers: 2.6, badger: 2.8, wizard: 2.6, owl: 3, burrow: 2.6, pikemen: foe.maxHp > 700 ? 5 : 2.4, ballista: foe.maxHp > 700 ? 4.4 : 1.4, troll: 2.6, wyvern: 3.4, necromancer: 3.4, druid: 1.8 }[id] || 1;
+      if (many >= 3) return { knight: 3, sparrows: 3, watchtower: 2.4, archers: 2.4, hedgehogs: 1.6, fox: 1.2, badger: 4.4, wizard: 4.2, owl: 3, burrow: 1.8, pikemen: 2.4, ballista: 0.8, troll: 2.6, wyvern: 4.4, necromancer: 2.6, druid: 1.6 }[id] || 1;
+      if (['archers', 'wizard', 'druid', 'necromancer'].includes(foe.card)) return { knight: 3.2, hedgehogs: 2.6, fox: 2.8, sparrows: 1, archers: 2, badger: 3, wizard: 2.6, owl: 2.4, burrow: 1.4, pikemen: 2.6, ballista: 2, troll: 2.2, wyvern: 3.4, necromancer: 2.4, druid: 1.8 }[id] || 1;
+      return { sparrows: 3, knight: 2.9, fox: 3, archers: 2.8, hedgehogs: 2.2, watchtower: 2.4, badger: 2.8, wizard: 2.6, owl: 2.8, burrow: 1.6, pikemen: foe.card === 'troll' ? 5 : 3, ballista: foe.maxHp > 700 ? 3.8 : 2, troll: 2.8, wyvern: 3.2, necromancer: 3, druid: 1.8 }[id] || 1;
     }
 
     function attack(v, foes, mine) {
@@ -114,7 +123,7 @@
       if (L.pushes) { // back up a sturdy Troop once it nears the river
         const lead = mine.filter((e) => e.kind === 'troop' && e.maxHp > 400 && e.y < 20.5 && e.hp > e.maxHp * 0.3).sort((a, b) => b.maxHp - a.maxHp)[0];
         const party = lead ? mine.filter((e) => Math.hypot(e.x - lead.x, e.y - lead.y) < 7) : [];
-        const card = lead && sum(party) < 13 && pick(lead.buildingsOnly ? ['wizard', 'fox', 'owl', 'archers', 'badger', 'knight', 'sparrows', 'hedgehogs'] : ['wizard', 'archers', 'owl', 'sparrows', 'fox', 'hedgehogs']);
+        const card = lead && sum(party) < 13 && pick(lead.buildingsOnly ? ['wizard', 'wyvern', 'necromancer', 'fox', 'druid', 'owl', 'archers', 'pikemen', 'badger', 'knight', 'sparrows', 'hedgehogs'] : ['druid', 'wizard', 'wyvern', 'necromancer', 'archers', 'owl', 'pikemen', 'sparrows', 'fox', 'hedgehogs']);
         if (card) return { card, x: lead.x, y: Math.max(17.6, lead.y + (TW.cards[card].shot ? 3 : 1.8)) };
       }
       if (v.elixir < (v.rate > 1 ? L.attackAt - 1 : L.attackAt)) return null;
@@ -125,10 +134,12 @@
       const easy = L.simple;
       if (ready(v).includes('burrow')) return { card: 'burrow', x: lane ? 12 : 6, y: 23 };
       if (options.includes('bear')) return { card: 'bear', x: LANES[lane], y: easy ? 19 : v.rate > 1 ? 23 : 28.5 };
+      if (options.includes('troll')) return { card: 'troll', x: LANES[lane], y: easy ? 19 : v.rate > 1 ? 23 : 28.5 };
       if (options.includes('boar')) return { card: 'boar', x: LANES[lane], y: 19.5 };
       if (options.includes('catapult')) return { card: 'catapult', x: LANES[lane], y: 19 };
+      if (options.includes('sapper')) return { card: 'sapper', x: LANES[lane], y: 18 };
       if (!easy && v.elixir < 9.5) return null; // nothing for Towers in Hand: wait, then cycle something from the back
-      const card = pick(easy ? ['knight', 'badger', 'fox', 'hedgehogs', 'archers', 'owl', 'wizard', 'sparrows'] : ['archers', 'knight', 'badger', 'owl', 'fox', 'wizard', 'hedgehogs', 'sparrows']);
+      const card = pick(easy ? ['knight', 'wyvern', 'pikemen', 'badger', 'necromancer', 'druid', 'fox', 'hedgehogs', 'archers', 'owl', 'wizard', 'sparrows'] : ['necromancer', 'archers', 'druid', 'knight', 'pikemen', 'badger', 'wyvern', 'owl', 'fox', 'wizard', 'hedgehogs', 'sparrows']);
       return card && { card, x: LANES[lane], y: easy ? 18 : 27 };
     }
 

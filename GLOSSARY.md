@@ -83,6 +83,9 @@ _Avoid_: Mana, energy
 **Rabbit**:
 A small fighter sent out by a Rabbit Burrow. It is not a Card.
 
+**Skeleton**:
+A small fighter raised by a Necromancer. It is not a Card.
+
 ## Progression
 
 **Trophies**:

@@ -10,11 +10,12 @@ The owner tries each stage on their phone before the next one starts.
 2. All 16 Cards with stand-in art, and a Deck picker (done)
 3. One trial Blender character, the Bear (done)
 4. Final art for all 16 Cards and the Towers, plus music (`music/compose.py` holds the notes, `sounds/make.py` the effects) (done)
-5. **Trophies, 4 Arenas, instant Chests, gold, Card Levels, unlocks** (current)
+5. Trophies, 4 Arenas, instant Chests, gold, Card Levels, unlocks (done)
+6. **Recorded instruments, weightier effects, and 8 more fantasy and medieval Cards** (current)
 
-## The 16 Cards
+## The 24 Cards
 - Starting 8: Knight, Archers, Bear, Sparrows, Hedgehogs, Fox, Arrow Rain, Watchtower
-- Unlockable 8: Wizard (splash), Boar Rider (charges Towers), Owl Mage (flying, slows), Badger (hits all around it), Catapult (long-range siege), Fireball, Bramble Patch (slows and hurts), Rabbit Burrow (keeps sending out rabbits)
+- Unlockable 16: Wizard (splash), Boar Rider (charges Towers), Owl Mage (flying, slows), Badger (hits all around it), Catapult (long-range siege), Fireball, Bramble Patch (slows and hurts), Rabbit Burrow (keeps sending out rabbits), Pikemen (long reach, double damage to big Troops), Gnome Sappers (blow up on buildings), Druid (heals friends), Ballista (slow, very hard hits), Troll (heals when left alone), Necromancer (raises skeletons), Wyvern (flying fire breath), War Horn (speeds up friends)
 
 ## Sound
 All music and effects are composed and mixed here. The instruments are recordings from the MuseScore General SoundFont (MIT licence, S. Christian Collins and others; parts by Frank Wen, Michael Cowgill, and CC0 samples by Versilian Studios), played by FluidSynth when the files are made.

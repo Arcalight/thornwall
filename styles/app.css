@@ -81,7 +81,7 @@ h1 { font-size: min(17vw, 76px); } .sheet > h2 { font-size: 52px; }
 #decks { justify-content: flex-start; padding-bottom: 0; }
 #decks .deckbox:last-of-type { margin-bottom: 4px; }
 #tray #done { padding: 11px 8px; }
-#tray { position: sticky; bottom: 0; z-index: 2; width: calc(100% + 40px); margin-top: auto; padding: 12px 20px calc(max(env(safe-area-inset-bottom), 14px)); display: flex; flex-direction: column; align-items: center; gap: 10px; background: var(--plum); border-top: 3px solid var(--ink); }
+#tray { position: sticky; bottom: 0; z-index: 2; width: calc(100% + 40px); margin: auto -20px 0; padding: 12px 20px calc(max(env(safe-area-inset-bottom), 14px)); display: flex; flex-direction: column; align-items: center; gap: 10px; background: var(--plum); border-top: 3px solid var(--ink); }
 #about { width: 100%; max-width: 420px; font-size: 15px; } #about.glow { animation: glow .7s; }
 .stats { margin-top: 3px; font-size: 14px; opacity: .92; }
 .raise { display: flex; justify-content: center; gap: 10px; align-items: center; margin-top: 8px; }

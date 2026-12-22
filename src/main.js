@@ -143,9 +143,9 @@
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
   /* ---- loop ---- */
-  const SOUNDS = { grow: 'grow', double: 'alarm', overtime: 'alarm', wake: 'horn', spin: 'spin' };
-  const SHOTS = { arrow: 'arrow', bolt: 'bolt', spark: 'spark', frost: 'frost', rock: 'sling' }, BLASTS = { spark: 'burst', frost: 'frost', rock: 'rock' };
-  const BLOWS = { knight: 'blade', fox: 'blade', badger: 'blade', boar: 'blade', sparrows: 'peck' }; // anyone else uses claws or fists
+  const SOUNDS = { grow: 'grow', double: 'alarm', overtime: 'alarm', wake: 'horn', spin: 'spin', heal: 'heal', rally: 'rally' };
+  const SHOTS = { arrow: 'arrow', bolt: 'bolt', spark: 'spark', frost: 'frost', rock: 'sling', flame: 'flame', seed: 'seed', soul: 'soul', spear: 'ballista' }, BLASTS = { spark: 'burst', frost: 'frost', rock: 'rock', flame: 'burst', keg: 'keg' };
+  const BLOWS = { knight: 'blade', fox: 'blade', badger: 'blade', boar: 'blade', pikemen: 'blade', skeleton: 'blade', sparrows: 'peck' }; // anyone else uses claws or fists
   function hear(e) {
     if (e.type === 'hit') TW.sound.play(e.heavy ? 'heavy' : e.on !== 'troop' ? 'stone' : e.shot ? 'peck' : BLOWS[e.by] || 'claw');
     else if (e.type === 'blast') TW.sound.play(BLASTS[e.kind] || 'burst');

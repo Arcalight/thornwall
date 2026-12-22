@@ -2,6 +2,7 @@
 (function () {
   const TW = (window.Thornwall = window.Thornwall || {});
   const { W, H, BANK_BOT } = TW.battle, { TEAM, INK } = TW.art;
+  const HEIGHTS = { bear: 2.6, boar: 2.4, wizard: 2.4, burrow: 1.75, owl: 3.4, troll: 2.6, druid: 2.5, necromancer: 2.5, sapper: 1.9, ballista: 2.1, wyvern: 3.3, skeleton: 1.5 }; // where the health bar goes, in tiles above the feet
   const canvas = document.getElementById('field'), c = canvas.getContext('2d');
   const backdrop = document.createElement('canvas');
   const v = { tx: 20, ty: 16, left: 0, top: 0, x: (t) => v.left + t * v.tx, y: (t) => v.top + t * v.ty };
@@ -37,9 +38,12 @@
       else { puff(e.x, e.y - 0.8, e.kind === 'tower' ? 40 : 16, '#b8b3c6', 5, 0.34); puff(e.x, e.y - 0.8, 14, TEAM[e.side].main, 5, 0.26); }
       if (e.kind === 'tower') { shake = 0.5; fx.push({ kind: 'rubble', x: e.x, y: e.y, age: 0, life: 1e9 }); }
     } else if (e.type === 'blast') {
-      const [color, n] = { spark: ['#ffb13d', 10], frost: ['#c9f4ff', 8], rock: ['#b8b3c6', 12] }[e.kind];
-      puff(e.x, e.y - 0.4, n, color, 3, 0.2); fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.r, age: 0, life: 0.25 });
+      const [color, n] = { spark: ['#ffb13d', 10], frost: ['#c9f4ff', 8], rock: ['#b8b3c6', 12], flame: ['#ff8a35', 11], keg: ['#ff8a35', 22] }[e.kind];
+      if (e.kind === 'keg') { shake = Math.max(shake, 0.18); puff(e.x, e.y - 0.4, 12, '#6b6678', 4, 0.36); }
+      puff(e.x, e.y - 0.4, n, color, e.kind === 'keg' ? 5 : 3, 0.2); fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.r, age: 0, life: 0.25 });
     } else if (e.type === 'spin') fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.r, age: 0, life: 0.25 });
+    else if (e.type === 'heal') { fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.r, age: 0, life: 0.4, color: '#a8f06a' }); for (const t of e.on) fx.push({ kind: 'plus', x: t.x, y: t.y - 1, age: 0, life: 0.7 }); }
+    else if (e.type === 'rally') { for (const k of [1, 0.65, 0.3]) fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.radius * k, age: 0, life: 0.55, color: '#ffd34a' }); puff(e.x, e.y - 0.5, 16, '#ffd34a', 4, 0.2); }
     else if (e.type === 'grow') puff(e.x, e.y, 16, '#6fbf4b', 4, 0.2);
     else if (e.type === 'spellHit' && e.card === 'fireball') {
       shake = Math.max(shake, 0.2); fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.radius, age: 0, life: 0.35 });
@@ -86,6 +90,7 @@
     if (!rendered(e, e.card, sx, sy - (lift + drop) * v.tx, m, 1, flash)) TW.art.figure(c, e.card, sx, sy - (lift + drop) * v.tx, v.tx, { side: e.side, face: e.face, time: clock + e.id, step: e.moving ? clock * 9 * Math.max(0.8, e.speed) + e.id : 0, swing: Math.max(0, 1 - (m.t - e.struck) / 0.3) });
     c.globalAlpha = 1;
     if (e.kind === 'troop' && e.slowUntil > m.t) { c.strokeStyle = '#c9f4ff'; c.lineWidth = 2.5; c.setLineDash([4, 4]); c.beginPath(); c.ellipse(sx, sy, e.r * v.tx * 1.35, e.r * v.tx * 0.75, 0, 0, 7); c.stroke(); c.setLineDash([]); }
+    if (e.hasteUntil > m.t) { c.strokeStyle = '#ffd34a'; c.lineWidth = 2.5; for (const d of [0, 0.5]) { const q = (clock * 1.6 + d) % 1, w = (e.r + 0.15) * v.tx, up = sy - q * v.tx * 1.3; c.globalAlpha = 1 - q; c.beginPath(); c.moveTo(sx - w, up + w * 0.5); c.lineTo(sx, up - w * 0.1); c.lineTo(sx + w, up + w * 0.5); c.stroke(); } c.globalAlpha = 1; }
     if (TW.battle.charging(e)) { c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; for (const d of [-0.4, 0, 0.4]) { c.beginPath(); c.moveTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 0.7); c.lineTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 1.6); c.stroke(); } }
   }
 
@@ -135,7 +140,8 @@
         continue;
       }
       if (f.kind === 'bit') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 9 * dt; c.globalAlpha = Math.min(1, left * 2); c.fillStyle = f.color; c.beginPath(); c.arc(x, y, f.size * v.tx * (0.5 + left / 2), 0, 7); c.fill(); }
-      else if (f.kind === 'ring') { c.globalAlpha = left; c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.ellipse(x, y, f.r * v.tx * (1.1 - left * 0.3), f.r * v.ty * (1.1 - left * 0.3), 0, 0, 7); c.stroke(); }
+      else if (f.kind === 'ring') { c.globalAlpha = left; c.strokeStyle = f.color || '#fff'; c.lineWidth = 4; c.beginPath(); c.ellipse(x, y, f.r * v.tx * (1.1 - left * 0.3), f.r * v.ty * (1.1 - left * 0.3), 0, 0, 7); c.stroke(); }
+      else if (f.kind === 'plus') { const t = v.tx * 0.2, up = y - f.age * v.tx * 1.4; c.globalAlpha = Math.min(1, left * 2); for (const [w, color] of [[6, INK], [3, '#b8ff6a']]) { c.strokeStyle = color; c.lineWidth = w; c.beginPath(); c.moveTo(x - t, up); c.lineTo(x + t, up); c.moveTo(x, up - t); c.lineTo(x, up + t); c.stroke(); } }
       else if (f.kind === 'stuck') { c.globalAlpha = Math.min(1, left * 2); c.strokeStyle = '#7a4a22'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 3, y - v.tx * 0.6); c.stroke(); }
       else { const t = v.tx; for (const [a, b, r] of [[-1.1, 0, 0.8], [0.1, -0.45, 1], [1.05, 0.1, 0.75], [-0.35, 0.35, 0.7], [0.55, 0.5, 0.55], [-0.6, -0.4, 0.5]]) { c.fillStyle = '#a39fb5'; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.roundRect(x + (a - r / 2) * t, y + (b - r / 2) * t, r * t, r * 0.8 * t, 4); c.fill(); c.stroke(); } }
       c.globalAlpha = 1;
@@ -182,17 +188,17 @@
     }
     for (const e of m.entities.slice().sort((a, b) => !!a.air - !!b.air || a.y - b.y)) thing(e, k, m);
     for (const p of m.shots) {
-      const x = v.x(p.px + (p.x - p.px) * k), y = v.y(p.py + (p.y - p.py) * k) - v.tx * 1.1, a = Math.atan2((p.target.y - p.y) * v.ty, (p.target.x - p.x) * v.tx), l = v.tx * 0.38;
-      const ball = { spark: ['#ffb13d', '#fff3b0', 0.26], frost: ['#8fe3ff', '#ffffff', 0.24], rock: ['#a39fb5', '#d8d4e3', 0.34] }[p.kind];
+      const x = v.x(p.px + (p.x - p.px) * k), y = v.y(p.py + (p.y - p.py) * k) - v.tx * 1.1, a = Math.atan2((p.target.y - p.y) * v.ty, (p.target.x - p.x) * v.tx), big = p.kind === 'spear', l = v.tx * (big ? 0.75 : 0.38);
+      const ball = { spark: ['#ffb13d', '#fff3b0', 0.26], frost: ['#8fe3ff', '#ffffff', 0.24], rock: ['#a39fb5', '#d8d4e3', 0.34], flame: ['#ff7a1a', '#ffe27a', 0.32], seed: ['#79b83a', '#d8ff9a', 0.18], soul: ['#38c98a', '#d5ffe9', 0.24] }[p.kind];
       if (ball) { c.lineWidth = 2; c.strokeStyle = INK; c.fillStyle = ball[0]; c.beginPath(); c.arc(x, y, ball[2] * v.tx, 0, 7); c.fill(); c.stroke(); c.fillStyle = ball[1]; c.beginPath(); c.arc(x - 1, y - 1, ball[2] * v.tx * 0.45, 0, 7); c.fill(); continue; }
-      c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(x - Math.cos(a) * l, y - Math.sin(a) * l); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke();
-      c.strokeStyle = p.kind === 'bolt' ? TEAM[p.side].light : '#ffd79a'; c.lineWidth = 2.5; c.stroke();
+      c.strokeStyle = INK; c.lineWidth = big ? 8 : 5; c.beginPath(); c.moveTo(x - Math.cos(a) * l, y - Math.sin(a) * l); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke();
+      c.strokeStyle = p.kind === 'bolt' ? TEAM[p.side].light : '#ffd79a'; c.lineWidth = big ? 4.5 : 2.5; c.stroke();
     }
     effects(dt, false);
     for (const e of m.entities) {
       const x = v.x(e.px + (e.x - e.px) * k), y = v.y(e.py + (e.y - e.py) * k);
       if (e.kind === 'tower') { if (e.tower === 'side' || !e.asleep) bar(x, e.side && e.tower === 'side' ? Math.max(4, y - v.tx * 3.75) : y + v.ty * (e.tower === 'king' ? 1.5 : 1.15), v.tx * 2.5, e.hp / e.maxHp, e.side, String(Math.ceil(e.hp))); }
-      else if (e.hp < e.maxHp && e.deploy <= 0 && (e.kind === 'building' || m.t - e.hurt < 2 || e.hp < e.maxHp / 2)) bar(x, y - v.tx * (e.card === 'bear' ? 2.6 : e.card === 'boar' || e.card === 'wizard' ? 2.4 : e.card === 'burrow' ? 1.75 : e.card === 'owl' ? 3.4 : e.kind === 'building' ? 3 : e.air ? 2.7 : e.r < 0.4 ? 1.2 : 2), v.tx * (e.r > 0.7 ? 1.6 : e.r < 0.42 ? 0.8 : 1), e.hp / e.maxHp, e.side);
+      else if (e.hp < e.maxHp && e.deploy <= 0 && (e.kind === 'building' || m.t - e.hurt < 2 || e.hp < e.maxHp / 2)) bar(x, y - v.tx * (HEIGHTS[e.card] || (e.kind === 'building' ? 3 : e.air ? 2.7 : e.r < 0.4 ? 1.2 : 2)), v.tx * (e.r > 0.7 ? 1.6 : e.r < 0.42 ? 0.8 : 1), e.hp / e.maxHp, e.side);
     }
     if (ghost) preview(m, ghost);
     if (banner && (banner.age += dt) < banner.life) {

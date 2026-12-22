@@ -7,7 +7,7 @@
     tap: [0.35], deny: [0.5], troop: [0.75], building: [0.75], spell: [0.5], arrow: [0.3], bolt: [0.3], sling: [0.5], spark: [0.35], frost: [0.3],
     blade: [0.3, 'blade1', 'blade2', 'blade3'], claw: [0.4, 'claw1', 'claw2'], peck: [0.22], stone: [0.45, 'stone1', 'stone2'], heavy: [0.8], spin: [0.4],
     fall: [0.4], splinter: [0.7], tower: [1], fireball: [0.95], rock: [0.7], burst: [0.55], rain: [0.7], grow: [0.6],
-    coin: [0.4], chest: [0.8], upgrade: [0.7], horn: [0.6], alarm: [0.7], cheer: [0.7], win: [0.75], lose: [0.65],
+    coin: [0.4], chest: [0.8], upgrade: [0.7], flame: [0.5], seed: [0.3], soul: [0.35], ballista: [0.6], keg: [0.9], heal: [0.22], rally: [0.75], horn: [0.6], alarm: [0.7], cheer: [0.7], win: [0.75], lose: [0.65],
   };
   const files = Object.entries(SOUNDS).flatMap(([name, [, ...list]]) => (list.length ? list : [name]));
   let ctx = null, out = null, muted = false;

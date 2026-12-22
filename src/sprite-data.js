@@ -14,6 +14,14 @@
   "catapult": {"w": 117, "h": 130, "footX": 61.0, "footY": 97.3, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 1.55},
   "burrow": {"w": 120, "h": 115, "footX": 55.5, "footY": 78.8, "tile": 56, "rows": 1, "walk": 8, "strike": 0, "stride": 1, "loop": 0.45},
   "rabbit": {"w": 71, "h": 90, "footX": 26.5, "footY": 74.7, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 1.1},
+  "pikemen": {"w": 179, "h": 181, "footX": 53.5, "footY": 89.3, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 0.8},
+  "sapper": {"w": 73, "h": 101, "footX": 34.0, "footY": 89.1, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 0.95},
+  "druid": {"w": 110, "h": 125, "footX": 54.0, "footY": 110.3, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 0.7},
+  "ballista": {"w": 122, "h": 115, "footX": 58.5, "footY": 79.6, "tile": 56, "rows": 5, "walk": 0, "strike": 8, "stride": 1},
+  "troll": {"w": 203, "h": 220, "footX": 91.5, "footY": 139.4, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 1.15},
+  "necromancer": {"w": 128, "h": 131, "footX": 67.0, "footY": 114.1, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 0.7},
+  "skeleton": {"w": 88, "h": 89, "footX": 41.0, "footY": 66.5, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 0.75},
+  "wyvern": {"w": 180, "h": 146, "footX": 86.5, "footY": 106.9, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 1, "loop": 1.5},
   "sidetower": {"w": 156, "h": 228, "footX": 78.0, "footY": 181.2, "tile": 56, "rows": 5, "walk": 0, "strike": 8, "stride": 1},
   "kingtower": {"w": 242, "h": 298, "footX": 121.0, "footY": 239.8, "tile": 56, "rows": 5, "walk": 1, "strike": 8, "stride": 1}
 };

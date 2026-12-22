@@ -21,10 +21,20 @@
     fireball: { type: 'spell', name: 'Fireball', cost: 4, dmg: 330, towerDmg: 115, radius: 2.3, delay: 1.2, blurb: 'Heavy damage in a small area' },
     bramble: { type: 'spell', name: 'Bramble Patch', cost: 3, dmg: 14, towerDmg: 4, radius: 2.8, delay: 0.6, lasts: 5, every: 0.5, groundOnly: true, blurb: 'Slows and hurts ground Troops' },
     burrow: { type: 'building', name: 'Rabbit Burrow', cost: 4, count: 1, hp: 650, dmg: 0, hitTime: 1, range: 0, sight: 0, speed: 0, r: 0.9, mass: 1e9, air: false, life: 36, spawn: { card: 'rabbit', count: 2, every: 5.5 }, blurb: 'Keeps sending out rabbits' },
+
+    pikemen: troop({ name: 'Pikemen', cost: 4, count: 2, hp: 430, dmg: 72, hitTime: 1.3, range: 1.4, speed: 1, r: 0.42, mass: 5, big: 2, blurb: 'Long reach, double damage to big Troops' }),
+    sapper: troop({ name: 'Gnome Sappers', cost: 3, count: 2, hp: 190, dmg: 215, hitTime: 1, range: 0.3, speed: 1.7, r: 0.36, mass: 2, sight: 7, buildingsOnly: true, keg: 1.4, blurb: 'Run at buildings and blow up' }),
+    druid: troop({ name: 'Druid', cost: 4, hp: 480, dmg: 56, hitTime: 1.2, range: 4.2, speed: 1, r: 0.45, mass: 4, hitsAir: true, shot: 'seed', heal: { hp: 42, reach: 3.2, every: 1 }, blurb: 'Heals Troops nearby' }),
+    ballista: { type: 'building', name: 'Ballista', cost: 5, count: 1, hp: 800, dmg: 215, hitTime: 2.4, range: 6.5, sight: 6.5, speed: 0, r: 0.9, mass: 1e9, air: false, hitsAir: true, shot: 'spear', life: 30, blurb: 'Slow, but hits very hard' },
+    troll: troop({ name: 'Troll', cost: 6, hp: 1800, dmg: 180, hitTime: 1.8, range: 0.5, speed: 0.75, r: 0.8, mass: 18, regen: 70, blurb: 'Heals itself when left alone' }),
+    necromancer: troop({ name: 'Necromancer', cost: 5, hp: 420, dmg: 68, hitTime: 1.5, range: 4.6, speed: 0.9, r: 0.45, mass: 4, hitsAir: true, shot: 'soul', spawn: { card: 'skeleton', count: 2, every: 6 }, blurb: 'Raises skeletons as it goes' }),
+    wyvern: troop({ name: 'Wyvern', cost: 5, hp: 760, dmg: 95, hitTime: 1.6, range: 2.6, speed: 1.1, r: 0.6, mass: 7, air: true, hitsAir: true, shot: 'flame', splash: 1.1, blurb: 'Flies and breathes fire on groups' }),
+    warhorn: { type: 'spell', name: 'War Horn', cost: 3, radius: 3.8, delay: 0.5, haste: 6, blurb: 'Your Troops move and strike faster' },
   };
   TW.pool = Object.keys(TW.cards);
-  // Not a Card: only ever comes out of a Burrow. Its cost is what one is worth to the Opponent's planning.
+  // Not Cards: they only come out of a Burrow or follow a Necromancer. Their cost is what one is worth to the Opponent's planning.
   TW.cards.rabbit = troop({ name: 'Rabbit', cost: 0.6, hp: 70, dmg: 42, hitTime: 1.1, range: 0.4, speed: 1.5, r: 0.33, mass: 2 });
+  TW.cards.skeleton = troop({ name: 'Skeleton', cost: 0.6, hp: 60, dmg: 45, hitTime: 1.1, range: 0.4, speed: 1.3, r: 0.33, mass: 2 });
   for (const id in TW.cards) TW.cards[id].id = id;
 
   TW.starterDeck = ['knight', 'archers', 'bear', 'sparrows', 'hedgehogs', 'fox', 'arrowrain', 'watchtower'];

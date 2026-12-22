@@ -14,8 +14,8 @@
   });
   test('every card can be unlocked, only from its own arena on', () => {
     const s = P.fresh(), r = B.rng(3); let arenas = 0;
-    for (let i = 0; i < 40; i++) { const out = win(s, r); if (out.arena) arenas++; if (out.chest.unlocked) eq(P.arenaOf(out.chest.unlocked) <= P.arena(s), true); }
-    eq(arenas, 3); eq(Object.keys(s.cards).length, 16);
+    for (let i = 0; i < 45; i++) { const out = win(s, r); if (out.arena) arenas++; if (out.chest.unlocked) eq(P.arenaOf(out.chest.unlocked) <= P.arena(s), true); }
+    eq(arenas, 3); eq(Object.keys(s.cards).length, 24);
   });
   test('an upgrade takes copies and gold, and stops at the top level', () => {
     const s = P.fresh(); eq(P.upgrade(s, 'bear'), false); eq(P.upgrade(s, 'owl'), false);

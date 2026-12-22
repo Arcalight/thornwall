@@ -107,7 +107,8 @@
     const inside = deckNow().includes(picked), c = TW.cards[picked], own = mode === 'trophies' ? me.cards[picked] : null, level = own ? own.level : 1, next = own && P.need(level);
     const title = el('p'); title.append(el('b', '', c.name), (own ? ' · Level ' + level + (next ? '' : ' (top level)') : '') + ' · ' + c.blurb);
     const at = (v) => change(TW.battle.atLevel(v, level), next && TW.battle.atLevel(v, level + 1));
-    const stats = el('p', 'stats', [c.hp && 'Health ' + at(c.hp), c.dmg && 'Damage ' + at(c.dmg) + (c.lasts ? ' every ' + c.every + ' s' : ''), c.spawn && 'Rabbit health ' + at(TW.cards.rabbit.hp)].filter(Boolean).join(' · '));
+    const stats = el('p', 'stats', [c.hp && 'Health ' + at(c.hp), c.dmg && 'Damage ' + at(c.dmg) + (c.lasts ? ' every ' + c.every + ' s' : ''), c.heal && 'Heals ' + at(c.heal.hp) + ' a second', c.regen && 'Heals itself ' + at(c.regen) + ' a second',
+      c.haste && 'Lasts ' + change(TW.battle.hasteTime(c, level).toFixed(1), next && TW.battle.hasteTime(c, level + 1).toFixed(1)) + ' s', c.spawn && TW.cards[c.spawn.card].name + ' health ' + at(TW.cards[c.spawn.card].hp)].filter(Boolean).join(' · '));
     if (moving) return box.replaceChildren(title, el('p', 'stats', inside ? 'Now tap the card that should take its place.' : 'Now tap the deck card it should replace.'));
     box.replaceChildren(title, stats);
     const swap = el('button', 'upgrade swap', inside ? 'Swap out' : 'Put in deck');

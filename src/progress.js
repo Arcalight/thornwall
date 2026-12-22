@@ -5,10 +5,10 @@
   const KEY = 'thornwall-progress', MAX = 8;
   const WIN = 30, LOSS = [10, 10, 15, 25]; // Trophies; a loss by Arena
   const ARENAS = [ // `cards` can come out of a Chest from this Arena on
-    { id: 'meadow', name: 'Mossy Meadow', from: 0, cards: ['wizard', 'badger', 'boar'] },
-    { id: 'orchard', name: 'Amber Orchard', from: 150, cards: ['owl', 'bramble'] },
-    { id: 'snow', name: 'Frostmere', from: 350, cards: ['fireball', 'burrow'] },
-    { id: 'night', name: 'Lantern Wood', from: 600, cards: ['catapult'] },
+    { id: 'meadow', name: 'Mossy Meadow', from: 0, cards: ['wizard', 'badger', 'pikemen', 'boar'] },
+    { id: 'orchard', name: 'Amber Orchard', from: 150, cards: ['owl', 'sapper', 'bramble', 'druid'] },
+    { id: 'snow', name: 'Frostmere', from: 350, cards: ['troll', 'fireball', 'ballista', 'burrow'] },
+    { id: 'night', name: 'Lantern Wood', from: 600, cards: ['necromancer', 'catapult', 'wyvern', 'warhorn'] },
   ];
   // what raising a Card from Level 1, 2, 3... takes
   const COPIES = [2, 4, 8, 14, 22, 32, 45], GOLD = [20, 45, 90, 150, 240, 360, 500];

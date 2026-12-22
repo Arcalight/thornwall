@@ -8,7 +8,8 @@
   const REGULATION = 180, OVERTIME = 120, DOUBLE_AT = 120;
   const ELIXIR_MAX = 10, ELIXIR_START = 5, ELIXIR_TIME = 2.8, DEPLOY_TIME = 1, SHOT_SPEED = 11;
   const PER_LEVEL = 1.07; // each Card Level adds 7% health and damage
-  const SLOWED = 0.6; // how fast a slowed fighter moves and strikes
+  const SLOWED = 0.6, HASTE = 1.4; // how fast a slowed or hastened fighter moves and strikes
+  const BIG = 8, LEFT_ALONE = 2; // the mass from which a Troop counts as big; seconds without a scratch before a Troll heals
 
   const TOWER = {
     side: { hp: 1400, dmg: 50, hitTime: 0.8, range: 6, r: 1.4 },
@@ -29,6 +30,8 @@
   const gap = (a, b) => dist(a, b) - a.r - b.r;
   const alive = (e) => e && e.hp > 0;
   const atLevel = (value, level) => Math.round(value * Math.pow(PER_LEVEL, (level || 1) - 1));
+
+  const hasteTime = (c, level) => c.haste + 0.4 * ((level || 1) - 1); // a War Horn has no damage to raise, so it lasts longer
 
   /* `levels`: for each side, Card Levels by Card (1 where missing). Towers are as strong as the Deck's average Card. */
   function create({ seed = Date.now(), decks = [TW.starterDeck, TW.starterDeck], levels = [{}, {}] } = {}) {
@@ -56,7 +59,7 @@
   }
 
   function add(m, e) {
-    Object.assign(e, { id: m.nextId++, maxHp: e.hp, px: e.x, py: e.y, cd: 0, target: null, scan: 0, slowUntil: -9, run: 0, moving: false, struck: -9, hurt: -9, face: e.side ? 1 : -1, heading: e.side ? Math.PI / 2 : -Math.PI / 2 });
+    Object.assign(e, { id: m.nextId++, maxHp: e.hp, px: e.x, py: e.y, cd: 0, target: null, scan: 0, slowUntil: -9, hasteUntil: -9, run: 0, moving: false, struck: -9, hurt: -9, face: e.side ? 1 : -1, heading: e.side ? Math.PI / 2 : -Math.PI / 2 });
     m.entities.push(e);
     return e;
   }
@@ -103,7 +106,7 @@
         side, kind: c.type, card: c.id, level, x: clamp(x + Math.cos(a) * spread, 0.5, W - 0.5), y: clamp(y + Math.sin(a) * spread, 0.5, H - 0.5),
         r: c.r, hp: atLevel(c.hp, level), dmg: atLevel(c.dmg, level), hitTime: c.hitTime, range: c.range, sight: c.sight, speed: c.speed, mass: c.mass,
         air: c.air, hitsAir: c.hitsAir, buildingsOnly: c.buildingsOnly, shot: c.shot, splash: c.splash, slow: c.slow, around: c.around,
-        charge: c.charge, spawn: c.spawn, spawnIn: 1, life: c.life, deploy, first: i === 0,
+        charge: c.charge, big: c.big, keg: c.keg, regen: c.regen && atLevel(c.regen, level), heal: c.heal && Object.assign({}, c.heal, { hp: atLevel(c.heal.hp, level) }), healIn: 1, spawn: c.spawn, spawnIn: 1, life: c.life, deploy, first: i === 0,
       });
     }
   }
@@ -157,7 +160,7 @@
       if (from.slow) t.slowUntil = m.t + from.slow;
     }
   }
-  const pace = (m, e) => (e.slowUntil > m.t ? SLOWED : 1);
+  const pace = (m, e) => (e.slowUntil > m.t ? SLOWED : 1) * (e.hasteUntil > m.t ? HASTE : 1);
   const charging = (e) => !!e.charge && e.run >= e.charge;
 
   const zone = (y) => (y >= BANK_BOT ? 1 : y <= BANK_TOP ? -1 : 0);
@@ -179,11 +182,14 @@
       }
     } else if (ze !== zt) {
       const cost = (b) => Math.abs(e.x - b) + Math.abs(t.x - b);
-      const b = zt === 0 ? onBridge(t.x) || BRIDGES[0] : cost(BRIDGES[0]) <= cost(BRIDGES[1]) ? BRIDGES[0] : BRIDGES[1];
+      // once on its way to a bridge it stays with that one, or a target seen from only one of them would turn it round for ever
+      const b = zt === 0 ? onBridge(t.x) || BRIDGES[0] : e.bridge || (cost(BRIDGES[0]) <= cost(BRIDGES[1]) ? BRIDGES[0] : BRIDGES[1]);
+      if (zt !== 0) e.bridge = b;
       const x = clamp(e.x, b - BRIDGE_HALF + 0.3, b + BRIDGE_HALF - 0.3), bank = ze > 0 ? BANK_BOT : BANK_TOP;
       const lined = Math.abs(e.x - x) < 0.35;
       goal = { x, y: lined ? (ze > 0 ? BANK_TOP - 0.3 : BANK_BOT + 0.3) : bank + ze * 0.2 };
     }
+    if (ze === 0 || ze === zt) e.bridge = 0;
     const dx = goal.x - e.x, dy = goal.y - e.y, len = Math.hypot(dx, dy);
     if (len < 0.01) return goal;
     const ux = dx / len, uy = dy / len;
@@ -221,7 +227,14 @@
     if (e.spawn) {
       e.spawnIn -= DT;
       if (e.spawnIn <= 0) { e.spawnIn = e.spawn.every; field(m, e.side, TW.cards[e.spawn.card], e.level, e.spawn.count, e.x, e.y + (e.side ? 1 : -1) * (e.r + 0.4), 0.4); }
-      return;
+      if (e.kind === 'building') return;
+    }
+    if (e.regen && m.t - e.hurt > LEFT_ALONE) e.hp = Math.min(e.maxHp, e.hp + e.regen * DT);
+    if (e.heal && (e.healIn -= DT) <= 0) {
+      e.healIn = e.heal.every;
+      const sore = m.entities.filter((t) => t !== e && t.side === e.side && t.kind === 'troop' && alive(t) && t.hp < t.maxHp && gap(e, t) <= e.heal.reach);
+      for (const t of sore) t.hp = Math.min(t.maxHp, t.hp + e.heal.hp);
+      if (sore.length) m.events.push({ type: 'heal', x: e.x, y: e.y, r: e.r + e.heal.reach, on: sore.map((t) => ({ x: t.x, y: t.y })) });
     }
     if (e.asleep) return;
     e.scan -= DT;
@@ -238,13 +251,19 @@
       if (e.cd > 0) return;
       e.cd = e.hitTime;
       e.struck = m.t;
+      if (e.keg) { // goes up with its own keg
+        burst(m, e, e.x, e.y, e.r + e.keg);
+        m.events.push({ type: 'blast', kind: 'keg', x: e.x, y: e.y, r: e.r + e.keg });
+        hurt(m, e, e.hp);
+        return;
+      }
       if (e.shot) {
         m.shots.push({ side: e.side, kind: e.shot, x: e.x, y: e.y, px: e.x, py: e.y, target: foe, dmg: e.dmg, splash: e.splash, slow: e.slow, hitsAir: e.hitsAir });
         m.events.push({ type: 'shoot', kind: e.shot, x: e.x, y: e.y });
       } else {
         const rush = charging(e);
         if (e.around) { burst(m, e, e.x, e.y, e.r + e.around); m.events.push({ type: 'spin', x: e.x, y: e.y, r: e.r + e.around }); }
-        else hurt(m, foe, e.dmg * (rush ? 2 : 1));
+        else hurt(m, foe, e.dmg * (rush ? 2 : 1) * (e.big && foe.mass >= BIG && foe.kind === 'troop' ? e.big : 1));
         m.events.push({ type: 'hit', by: e.card, on: foe.kind, x: foe.x, y: foe.y, heavy: e.dmg > 100 || rush });
       }
       e.run = 0;
@@ -319,7 +338,7 @@
       if (d <= s + 0.2) {
         p.done = true;
         if (p.splash) { burst(m, p, p.target.x, p.target.y, p.splash); m.events.push({ type: 'blast', kind: p.kind, x: p.target.x, y: p.target.y, r: p.splash }); }
-        else { hurt(m, p.target, p.dmg); m.events.push({ type: 'hit', on: p.target.kind, shot: true, x: p.target.x, y: p.target.y }); }
+        else { hurt(m, p.target, p.dmg); m.events.push({ type: 'hit', on: p.target.kind, shot: true, heavy: p.kind === 'spear', x: p.target.x, y: p.target.y }); }
       }
       else { p.x += ((p.target.x - p.x) / d) * s; p.y += ((p.target.y - p.y) / d) * s; }
     }
@@ -329,6 +348,11 @@
       if (s.left > 0) continue;
       const c = TW.cards[s.card];
       if (c.lasts) { m.patches.push({ side: s.side, card: s.card, level: s.level, x: s.x, y: s.y, radius: c.radius, left: c.lasts, total: c.lasts, tick: 0 }); m.events.push({ type: 'grow', card: s.card, x: s.x, y: s.y }); continue; }
+      if (c.haste) {
+        for (const e of m.entities) if (e.side === s.side && e.kind === 'troop' && alive(e) && dist(e, s) <= s.radius + e.r) e.hasteUntil = m.t + hasteTime(c, s.level);
+        m.events.push({ type: 'rally', x: s.x, y: s.y, radius: s.radius });
+        continue;
+      }
       for (const e of m.entities) if (e.side !== s.side && alive(e) && dist(e, s) <= s.radius + e.r) hurt(m, e, atLevel(e.kind === 'tower' ? c.towerDmg : c.dmg, s.level));
       m.events.push({ type: 'spellHit', card: s.card, x: s.x, y: s.y, radius: s.radius });
     }
@@ -388,5 +412,5 @@
     };
   }
 
-  TW.battle = { W, H, BANK_TOP, BANK_BOT, BRIDGES, BRIDGE_HALF, DT, ELIXIR_MAX, atLevel, charging, create, step, play, concede, canPlace, sideTowerUp, elixirRate, extra, timeLeft, viewFor, rng };
+  TW.battle = { W, H, BANK_TOP, BANK_BOT, BRIDGES, BRIDGE_HALF, DT, ELIXIR_MAX, atLevel, hasteTime, charging, create, step, play, concede, canPlace, sideTowerUp, elixirRate, extra, timeLeft, viewFor, rng };
 })();

@@ -52,5 +52,34 @@ def bramble():
             ball('berry', (x + dx, y - 0.12, z + dz), (0.085,) * 3, berry, root)
 
 
+def warhorn():
+    M = common(BLUE)
+    horn, pale = mat('horn', '#e8cf9c', 0.45, mottle=0.15), mat('horn mouth', '#6b4226', 0.7)
+    root = pivot('root', (0, 0, 0.72))
+    pts = []
+    for k in range(11): # a great curved horn, widening to its bell
+        a = math.radians(200 - k * 15.5)
+        pts.append((0.78 * math.cos(a) * -1, -0.05, 0.78 * math.sin(a) * -1 + 0.42))
+    for k in range(10):
+        r = 0.055 + 0.024 * k
+        rod('horn', pts[k], pts[k + 1], r, horn, root, r + 0.024)
+        if k < 9:
+            ball('bend', pts[k + 1], (r + 0.022,) * 3, horn, root)
+    (x0, y0, z0), (x1, y1, z1) = pts[9], pts[10]
+    way = ((x1 - x0), 0, (z1 - z0))
+    rod('bell', pts[10], (x1 + way[0] * 0.55, y1, z1 + way[2] * 0.55), 0.3, M['gold'], root, 0.36)
+    rod('hollow', (x1 + way[0] * 0.45, y1, z1 + way[2] * 0.45), (x1 + way[0] * 0.6, y1, z1 + way[2] * 0.6), 0.29, pale, root, 0.29)
+    for k, t in ((3, 0.13), (6, 0.2)):
+        a, b = pts[k], pts[k + 1]
+        rod('band', a, b, t + 0.03, M['team'], root, t + 0.055)
+    rod('mouthpiece', pts[0], (pts[0][0] - (pts[1][0] - pts[0][0]) * 0.6, pts[0][1], pts[0][2] - (pts[1][2] - pts[0][2]) * 0.6), 0.075, M['gold'], root, 0.1)
+    tube('strap', [pts[3], (pts[3][0] + 0.1, -0.12, pts[3][2] + 0.45), (pts[6][0] - 0.05, -0.12, pts[6][2] + 0.5), pts[6]], 0.045, M['leather'], root)
+    glow = mat('sound', '#ffe27a', 0.4, glow=0.9)
+    cx, cz = x1 + way[0] * 1.2, z1 + way[2] * 1.2
+    base = math.atan2(way[2], way[0])
+    for r in (0.34, 0.56): # the note going out
+        arc = [(cx + r * math.cos(base + t), -0.05, cz + r * math.sin(base + t)) for t in (-0.7, -0.35, 0, 0.35, 0.7)]
+        tube('note', arc, 0.05, glow, root)
 
-PICTURES = {'arrowrain': arrowrain, 'fireball': fireball, 'bramble': bramble}
+
+PICTURES = {'arrowrain': arrowrain, 'fireball': fireball, 'bramble': bramble, 'warhorn': warhorn}

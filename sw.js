@@ -1,14 +1,14 @@
 /* Service worker: plays from the saved copy. A new CACHE name is what delivers an update, so raise it with every
    release, and add every new file to SHELL.
    Other apps share this origin, so only ever touch caches that start with "thornwall-". */
-const CACHE = 'thornwall-shell-v6';
-const CAST = ['bear', 'knight', 'archers', 'sparrows', 'hedgehogs', 'fox', 'watchtower', 'wizard', 'boar', 'owl', 'badger', 'catapult', 'burrow'];
-const NOISES = ['tap', 'deny', 'troop', 'building', 'spell', 'arrow', 'bolt', 'sling', 'spark', 'frost', 'blade1', 'blade2', 'blade3', 'claw1', 'claw2', 'peck', 'stone1', 'stone2', 'heavy', 'spin', 'fall', 'splinter', 'tower', 'fireball', 'rock', 'burst', 'rain', 'grow', 'coin', 'chest', 'upgrade', 'horn', 'alarm', 'cheer', 'win', 'lose'];
+const CACHE = 'thornwall-shell-v7';
+const CAST = ['bear', 'knight', 'archers', 'sparrows', 'hedgehogs', 'fox', 'watchtower', 'wizard', 'boar', 'owl', 'badger', 'catapult', 'burrow', 'pikemen', 'sapper', 'druid', 'ballista', 'troll', 'necromancer', 'wyvern'];
+const NOISES = ['tap', 'deny', 'troop', 'building', 'spell', 'arrow', 'bolt', 'sling', 'spark', 'frost', 'blade1', 'blade2', 'blade3', 'claw1', 'claw2', 'peck', 'stone1', 'stone2', 'heavy', 'spin', 'fall', 'splinter', 'tower', 'fireball', 'rock', 'burst', 'rain', 'grow', 'flame', 'seed', 'soul', 'ballista', 'keg', 'heal', 'rally', 'coin', 'chest', 'upgrade', 'horn', 'alarm', 'cheer', 'win', 'lose'];
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'styles/app.css',
   'src/cards.js', 'src/battle.js', 'src/opponent.js', 'src/progress.js', 'src/art.js', 'src/sprite-data.js', 'src/sprites.js', 'src/sound.js', 'src/music.js', 'src/screen.js', 'src/menus.js', 'src/main.js',
-  ...CAST.concat('rabbit', 'sidetower', 'kingtower').flatMap((n) => ['sprites/' + n + '-blue.webp', 'sprites/' + n + '-red.webp']),
-  ...CAST.concat('arrowrain', 'fireball', 'bramble').map((n) => 'sprites/' + n + '-card.webp'),
+  ...CAST.concat('rabbit', 'skeleton', 'sidetower', 'kingtower').flatMap((n) => ['sprites/' + n + '-blue.webp', 'sprites/' + n + '-red.webp']),
+  ...CAST.concat('arrowrain', 'fireball', 'bramble', 'warhorn').map((n) => 'sprites/' + n + '-card.webp'),
   'sprites/chest.webp', 'sprites/chest-open.webp', 'sprites/coin.webp', 'sprites/trophy.webp',
   ...NOISES.map((n) => 'sounds/' + n + '.mp3'),
   'music/menu.mp3', 'music/battle.mp3', 'music/battle-rush.mp3',
