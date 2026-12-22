@@ -81,5 +81,23 @@ def warhorn():
         arc = [(cx + r * math.cos(base + t), -0.05, cz + r * math.sin(base + t)) for t in (-0.7, -0.35, 0, 0.35, 0.7)]
         tube('note', arc, 0.05, glow, root)
 
+def gust():
+    M = common(BLUE)
+    wind, pale, leaf = mat('wind', '#4fb4f0', 0.35, glow=0.12), mat('wind light', '#a9e2ff', 0.3, glow=0.2), mat('leaf', '#7cc043', 0.7)
+    root = pivot('root', (0, 0, 0.7))
+    # three streams of air, each curling over at its end
+    for z, x0, x1, r, m in ((0.42, -0.95, 0.35, 0.26, wind), (0.02, -1.1, 0.55, 0.34, pale), (-0.42, -0.8, 0.2, 0.22, wind)):
+        pts = [(x0 + (x1 - x0) * k / 5, 0, z + 0.05 * math.sin(k * 1.3)) for k in range(6)]
+        up = -1 if z < -0.2 else 1
+        pts += [(x1 + r * math.sin(a), 0, z + up * r * (1 - math.cos(a))) for a in (0.6, 1.2, 1.8, 2.4, 3.0, 3.6, 4.2, 4.8)]
+        n = len(pts)
+        for k in range(n - 1):
+            t = 0.03 + 0.075 * math.sin(math.pi * min(1, (k + 1) / (n * 0.75))) if k < n * 0.7 else 0.1 * (1 - k / n) + 0.035
+            rod('air', pts[k], pts[k + 1], t, m, root)
+            ball('air', pts[k + 1], (t,) * 3, m, root)
+    for x, z, a in ((-0.55, 0.68, 0.5), (0.05, -0.18, -0.6), (0.95, -0.25, 0.9), (-0.45, -0.68, 0.2)):
+        slab('leaf', [(-0.17, 0), (-0.03, 0.085), (0.17, 0), (-0.03, -0.085)], 0.04, leaf, root, (x, -0.12, z), (0.3, a, 0.2))
+    slab('ribbon', [(-0.2, 0.05), (0.0, 0.09), (0.2, 0.03), (0.2, -0.06), (0, 0), (-0.2, -0.04)], 0.03, M['team'], root, (0.55, -0.12, 0.78), (0.2, -0.3, 0))
 
-PICTURES = {'arrowrain': arrowrain, 'fireball': fireball, 'bramble': bramble, 'warhorn': warhorn}
+
+PICTURES = {'arrowrain': arrowrain, 'fireball': fireball, 'bramble': bramble, 'warhorn': warhorn, 'gust': gust}

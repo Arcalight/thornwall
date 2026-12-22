@@ -22,6 +22,15 @@
   "necromancer": {"w": 128, "h": 131, "footX": 67.0, "footY": 114.1, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 0.7},
   "skeleton": {"w": 88, "h": 89, "footX": 41.0, "footY": 66.5, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 0.75},
   "wyvern": {"w": 180, "h": 146, "footX": 86.5, "footY": 106.9, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 1, "loop": 1.5},
+  "shields": {"w": 102, "h": 95, "footX": 47.0, "footY": 74.9, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 0.7},
+  "beehive": {"w": 114, "h": 123, "footX": 57.0, "footY": 97.1, "tile": 56, "rows": 1, "walk": 8, "strike": 0, "stride": 1, "loop": 1.1},
+  "bee": {"w": 63, "h": 62, "footX": 28.5, "footY": 44.2, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 1, "loop": 3.2},
+  "treant": {"w": 121, "h": 141, "footX": 54.5, "footY": 116.8, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 1.0},
+  "siegetower": {"w": 127, "h": 159, "footX": 56.0, "footY": 127.7, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 1.6},
+  "soldier": {"w": 80, "h": 82, "footX": 37.0, "footY": 62.2, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 0.75},
+  "bard": {"w": 82, "h": 110, "footX": 40.0, "footY": 97.7, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 0.75},
+  "hextoad": {"w": 108, "h": 121, "footX": 50.0, "footY": 90.9, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 1.1},
+  "griffin": {"w": 161, "h": 142, "footX": 81.0, "footY": 109.2, "tile": 56, "rows": 5, "walk": 8, "strike": 8, "stride": 1, "loop": 1.4},
   "sidetower": {"w": 156, "h": 228, "footX": 78.0, "footY": 181.2, "tile": 56, "rows": 5, "walk": 0, "strike": 8, "stride": 1},
   "kingtower": {"w": 242, "h": 298, "footX": 121.0, "footY": 239.8, "tile": 56, "rows": 5, "walk": 1, "strike": 8, "stride": 1}
 };

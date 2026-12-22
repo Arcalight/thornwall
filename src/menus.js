@@ -117,8 +117,9 @@
     const inside = deckNow().includes(picked), c = TW.cards[picked], own = mode === 'trophies' ? me.cards[picked] : null, level = own ? own.level : 1, next = own && P.need(picked, level);
     const title = el('p'); title.append(el('b', '', c.name), ' · ', rank(picked), (own ? ' · Level ' + level + (next ? '' : ' (top level)') : '') + ' · ' + c.blurb);
     const at = (v) => change(TW.battle.atLevel(v, level), next && TW.battle.atLevel(v, level + 1));
+    const brood = c.spawn || c.swarm || c.unload; // the fighters that come out of it
     const stats = el('p', 'stats', [c.hp && 'Health ' + at(c.hp), c.dmg && 'Damage ' + at(c.dmg) + (c.lasts ? ' every ' + c.every + ' s' : ''), c.heal && 'Heals ' + at(c.heal.hp) + ' a second', c.regen && 'Heals itself ' + at(c.regen) + ' a second',
-      c.haste && 'Lasts ' + change(TW.battle.hasteTime(c, level).toFixed(1), next && TW.battle.hasteTime(c, level + 1).toFixed(1)) + ' s', c.spawn && TW.cards[c.spawn.card].name + ' health ' + at(TW.cards[c.spawn.card].hp)].filter(Boolean).join(' · '));
+      c.haste && 'Lasts ' + change(TW.battle.hasteTime(c, level).toFixed(1), next && TW.battle.hasteTime(c, level + 1).toFixed(1)) + ' s', brood && TW.cards[brood.card].name + ' health ' + at(TW.cards[brood.card].hp), brood && !c.spawn && TW.cards[brood.card].name + ' damage ' + at(TW.cards[brood.card].dmg)].filter(Boolean).join(' · '));
     if (moving) return box.replaceChildren(title, el('p', 'stats', inside ? 'Now tap the card that should take its place.' : 'Now tap the deck card it should replace.'));
     box.replaceChildren(title, stats);
     if (own) {

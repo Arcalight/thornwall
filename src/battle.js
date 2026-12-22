@@ -8,7 +8,8 @@
   const REGULATION = 180, OVERTIME = 120, DOUBLE_AT = 120;
   const ELIXIR_MAX = 10, ELIXIR_START = 5, ELIXIR_TIME = 2.8, DEPLOY_TIME = 1, SHOT_SPEED = 11;
   const PER_LEVEL = 1.07; // each Card Level adds 7% health and damage
-  const SLOWED = 0.6, HASTE = 1.4; // how fast a slowed or hastened fighter moves and strikes
+  const SLOWED = 0.6, HASTE = 1.4, SONG = 1.25; // how fast a slowed or hastened fighter moves and strikes, or one near a Bard
+  const WEAKENED = 0.65, BLOWN = 0.4; // the damage a cursed fighter still does; seconds a Gust carries a Troop
   const BIG = 8, LEFT_ALONE = 2; // the mass from which a Troop counts as big; seconds without a scratch before a Troll heals
 
   const TOWER = {
@@ -37,7 +38,7 @@
   function create({ seed = Date.now(), decks = [TW.starterDeck, TW.starterDeck], levels = [{}, {}] } = {}) {
     const m = {
       t: 0, phase: 'regulation', winner: null, reason: '', random: rng(seed), nextId: 1,
-      entities: [], shots: [], spells: [], patches: [], events: [], sides: [],
+      entities: [], shots: [], spells: [], patches: [], births: [], events: [], sides: [],
     };
     for (let s = 0; s < 2; s++) {
       const cycle = decks[s].slice();
@@ -59,7 +60,7 @@
   }
 
   function add(m, e) {
-    Object.assign(e, { id: m.nextId++, maxHp: e.hp, px: e.x, py: e.y, cd: 0, target: null, scan: 0, slowUntil: -9, hasteUntil: -9, run: 0, moving: false, struck: -9, hurt: -9, face: e.side ? 1 : -1, heading: e.side ? Math.PI / 2 : -Math.PI / 2 });
+    Object.assign(e, { id: m.nextId++, maxHp: e.hp, px: e.x, py: e.y, cd: 0, target: null, scan: 0, slowUntil: -9, hasteUntil: -9, songUntil: -9, weakUntil: -9, swarmAt: -9, blown: 0, run: 0, moving: false, struck: -9, hurt: -9, face: e.side ? 1 : -1, heading: e.side ? Math.PI / 2 : -Math.PI / 2 });
     m.entities.push(e);
     return e;
   }
@@ -107,18 +108,29 @@
         r: c.r, hp: atLevel(c.hp, level), dmg: atLevel(c.dmg, level), hitTime: c.hitTime, range: c.range, sight: c.sight, speed: c.speed, mass: c.mass,
         air: c.air, hitsAir: c.hitsAir, buildingsOnly: c.buildingsOnly, shot: c.shot, splash: c.splash, slow: c.slow, around: c.around,
         charge: c.charge, big: c.big, keg: c.keg, regen: c.regen && atLevel(c.regen, level), heal: c.heal && Object.assign({}, c.heal, { hp: atLevel(c.heal.hp, level) }), healIn: 1, spawn: c.spawn, spawnIn: 1, life: c.life, deploy, first: i === 0,
+        guard: c.guard, swarm: c.swarm, leaves: c.leaves, unload: c.unload, song: c.song, weaken: c.weaken, dive: c.dive,
       });
     }
   }
 
-  function hurt(m, t, amount) {
+  /* Fighters that come out of another. They wait for the end of the step, so that whatever set them loose does not hit them too. */
+  const release = (m, e, brood, count) => m.births.push({ side: e.side, card: brood.card, level: e.level, count, x: e.x, y: e.y + (e.side ? 1 : -1) * e.r });
+  function born(m) {
+    for (const b of m.births) { field(m, b.side, TW.cards[b.card], b.level, b.count, b.x, b.y, 0.3); m.events.push({ type: 'emerge', card: b.card, side: b.side, x: b.x, y: b.y }); }
+    m.births.length = 0;
+  }
+
+  function hurt(m, t, amount, byShot) {
     if (!alive(t)) return;
-    t.hp -= amount;
+    t.hp -= amount * (byShot && t.guard ? t.guard : 1);
     t.hurt = m.t;
+    if (t.swarm && (m.t >= t.swarmAt || t.hp <= 0)) { t.swarmAt = m.t + t.swarm.every; release(m, t, t.swarm, t.swarm.count); }
     if (t.asleep) wake(m, t);
     if (t.hp > 0) return;
     t.hp = 0;
     m.events.push({ type: 'death', id: t.id, kind: t.kind, tower: t.tower, card: t.card, side: t.side, x: t.x, y: t.y, r: t.r });
+    if (t.unload) release(m, t, t.unload, t.unload.early);
+    if (t.leaves) { m.patches.push({ side: t.side, card: t.leaves.card, level: t.level, x: t.x, y: t.y, radius: t.leaves.radius, left: t.leaves.lasts, total: t.leaves.lasts, tick: 0 }); m.events.push({ type: 'grow', card: t.leaves.card, x: t.x, y: t.y }); }
     if (t.kind !== 'tower') return;
     const foe = m.sides[1 - t.side];
     if (t.tower === 'king') foe.towersTaken = 3;
@@ -153,14 +165,16 @@
   }
 
   /* Damage from `from` (a fighter or its shot) to every rival within `reach` of a point. */
-  function burst(m, from, x, y, reach) {
+  function burst(m, from, dmg, x, y, reach, byShot) {
     for (const t of m.entities) {
       if (t.side === from.side || !alive(t) || t.deploy > 0 || (t.air && !from.hitsAir) || Math.hypot(t.x - x, t.y - y) - t.r > reach) continue;
-      hurt(m, t, from.dmg);
+      hurt(m, t, dmg, byShot);
       if (from.slow) t.slowUntil = m.t + from.slow;
+      if (from.weaken) t.weakUntil = m.t + from.weaken;
     }
   }
-  const pace = (m, e) => (e.slowUntil > m.t ? SLOWED : 1) * (e.hasteUntil > m.t ? HASTE : 1);
+  const pace = (m, e) => (e.slowUntil > m.t ? SLOWED : 1) * (e.hasteUntil > m.t ? HASTE : e.songUntil > m.t ? SONG : 1);
+  const power = (m, e) => e.dmg * (e.weakUntil > m.t ? WEAKENED : 1);
   const charging = (e) => !!e.charge && e.run >= e.charge;
 
   const zone = (y) => (y >= BANK_BOT ? 1 : y <= BANK_TOP ? -1 : 0);
@@ -217,6 +231,13 @@
   }
 
   function act(m, e) {
+    if (e.blown > 0) { // carried by a Gust: it can do nothing else
+      e.blown -= DT;
+      e.y += (e.side ? -1 : 1) * e.gust * DT;
+      e.moving = e.diving = false; e.run = 0; e.bridge = 0; e.target = null; e.scan = 0; e.cd = Math.max(e.cd, 0.3);
+      if (e.deploy > 0) e.deploy -= DT;
+      return;
+    }
     if (e.deploy > 0) { e.deploy -= DT; return; }
     e.cd = Math.max(0, e.cd - DT * pace(m, e));
     e.moving = false;
@@ -229,6 +250,8 @@
       if (e.spawnIn <= 0) { e.spawnIn = e.spawn.every; field(m, e.side, TW.cards[e.spawn.card], e.level, e.spawn.count, e.x, e.y + (e.side ? 1 : -1) * (e.r + 0.4), 0.4); }
       if (e.kind === 'building') return;
     }
+    if (e.open) return; // a Siege Tower with its ramp down
+    if (e.song) for (const t of m.entities) if (t !== e && !t.song && t.side === e.side && t.kind === 'troop' && gap(e, t) <= e.song) t.songUntil = m.t + 0.2;
     if (e.regen && e.hp < e.maxHp && m.t - e.hurt > LEFT_ALONE) {
       e.hp = Math.min(e.maxHp, e.hp + e.regen * DT);
       if ((e.healIn -= DT) <= 0) { e.healIn = 1; m.events.push({ type: 'mend', x: e.x, y: e.y }); }
@@ -255,27 +278,38 @@
       e.cd = e.hitTime;
       e.struck = m.t;
       if (e.keg) { // goes up with its own keg
-        burst(m, e, e.x, e.y, e.r + e.keg);
+        burst(m, e, power(m, e), e.x, e.y, e.r + e.keg);
         m.events.push({ type: 'blast', kind: 'keg', x: e.x, y: e.y, r: e.r + e.keg });
         hurt(m, e, e.hp);
         return;
       }
+      if (e.unload) { // lets everyone out, then stands as cover until it falls apart
+        release(m, e, e.unload, e.unload.count);
+        e.open = true; e.life = (e.unload.stands * e.maxHp) / e.hp; e.unload = null; e.speed = 0; e.mass = 1e6;
+        m.events.push({ type: 'unload', x: e.x, y: e.y });
+        return;
+      }
       if (e.shot) {
-        m.shots.push({ side: e.side, kind: e.shot, x: e.x, y: e.y, px: e.x, py: e.y, target: foe, dmg: e.dmg, splash: e.splash, slow: e.slow, hitsAir: e.hitsAir });
+        m.shots.push({ side: e.side, kind: e.shot, x: e.x, y: e.y, px: e.x, py: e.y, target: foe, dmg: power(m, e), splash: e.splash, slow: e.slow, weaken: e.weaken, hitsAir: e.hitsAir });
         m.events.push({ type: 'shoot', kind: e.shot, x: e.x, y: e.y });
       } else {
-        const rush = charging(e), strong = !!e.big && foe.mass >= BIG && foe.kind === 'troop';
-        if (e.around) { burst(m, e, e.x, e.y, e.r + e.around); m.events.push({ type: 'spin', x: e.x, y: e.y, r: e.r + e.around }); }
-        else hurt(m, foe, e.dmg * (rush ? 2 : 1) * (strong ? e.big : 1));
+        const rush = charging(e) || !!e.diving, strong = !!e.big && foe.mass >= BIG && foe.kind === 'troop';
+        if (e.around) { burst(m, e, power(m, e), e.x, e.y, e.r + e.around); m.events.push({ type: 'spin', x: e.x, y: e.y, r: e.r + e.around }); }
+        else hurt(m, foe, power(m, e) * (e.diving ? e.dive.power : rush ? 2 : 1) * (strong ? e.big : 1));
         m.events.push({ type: 'hit', by: e.card, on: foe.kind, x: foe.x, y: foe.y, heavy: e.dmg > 100 || rush || strong, strong });
       }
-      e.run = 0;
+      e.run = 0; e.diving = false;
       return;
     }
     if (!e.speed) return;
     const g = waypoint(m, e, foe), dx = g.x - e.x, dy = g.y - e.y, len = Math.hypot(dx, dy);
     if (len < 0.001) return;
-    const slowed = e.slowUntil > m.t, step = Math.min(len, e.speed * (charging(e) ? 1.6 : 1) * pace(m, e) * DT);
+    if (e.dive) {
+      const diving = e.run >= e.dive.after && gap(e, foe) <= e.dive.from;
+      if (diving && !e.diving) m.events.push({ type: 'dive', x: e.x, y: e.y });
+      e.diving = diving;
+    }
+    const slowed = e.slowUntil > m.t, step = Math.min(len, e.speed * (charging(e) ? 1.6 : e.diving ? 2.2 : 1) * pace(m, e) * DT);
     e.run = slowed ? 0 : e.run + step;
     e.heading = Math.atan2(dy, dx);
     e.x += (dx / len) * step;
@@ -340,8 +374,8 @@
       const d = dist(p, p.target), s = SHOT_SPEED * DT;
       if (d <= s + 0.2) {
         p.done = true;
-        if (p.splash) { burst(m, p, p.target.x, p.target.y, p.splash); m.events.push({ type: 'blast', kind: p.kind, x: p.target.x, y: p.target.y, r: p.splash }); }
-        else { hurt(m, p.target, p.dmg); m.events.push({ type: 'hit', on: p.target.kind, shot: true, heavy: p.kind === 'spear', x: p.target.x, y: p.target.y }); }
+        if (p.splash) { burst(m, p, p.dmg, p.target.x, p.target.y, p.splash, true); m.events.push({ type: 'blast', kind: p.kind, x: p.target.x, y: p.target.y, r: p.splash }); }
+        else { hurt(m, p.target, p.dmg, true); m.events.push({ type: 'hit', on: p.target.kind, shot: true, heavy: p.kind === 'spear', x: p.target.x, y: p.target.y }); }
       }
       else { p.x += ((p.target.x - p.x) / d) * s; p.y += ((p.target.y - p.y) / d) * s; }
     }
@@ -357,7 +391,8 @@
         continue;
       }
       for (const e of m.entities) if (e.side !== s.side && alive(e) && dist(e, s) <= s.radius + e.r) hurt(m, e, atLevel(e.kind === 'tower' ? c.towerDmg : c.dmg, s.level));
-      m.events.push({ type: 'spellHit', card: s.card, x: s.x, y: s.y, radius: s.radius });
+      if (c.push) for (const e of m.entities) if (e.side !== s.side && e.kind === 'troop' && alive(e) && !e.open && dist(e, s) <= s.radius + e.r) { e.blown = BLOWN; e.gust = (c.push * (e.mass >= BIG ? 0.5 : 1)) / BLOWN; }
+      m.events.push({ type: 'spellHit', side: s.side, card: s.card, x: s.x, y: s.y, radius: s.radius });
     }
     m.spells = m.spells.filter((s) => s.left > 0);
     for (const s of m.patches) {
@@ -372,6 +407,7 @@
     }
     m.patches = m.patches.filter((s) => s.left > 0);
     m.entities = m.entities.filter((e) => alive(e));
+    born(m);
     separate(m);
     judge(m);
   }

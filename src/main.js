@@ -155,10 +155,10 @@
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
   /* ---- loop ---- */
-  const SOUNDS = { grow: 'grow', double: 'alarm', overtime: 'alarm', wake: 'horn', spin: 'spin', heal: 'heal', mend: 'heal', rally: 'rally' };
-  const VOICES = { knight: 'armour', pikemen: 'armour', archers: 'quiver', bear: 'growl', badger: 'growl', troll: 'grunt', boar: 'snort', fox: 'yip', owl: 'hoot', sparrows: 'chirp', hedgehogs: 'rustle', wizard: 'magic', druid: 'magic', necromancer: 'bones', wyvern: 'screech', sapper: 'fuse', catapult: 'creak', ballista: 'creak' };
-  const SHOTS = { arrow: 'arrow', bolt: 'bolt', spark: 'spark', frost: 'frost', rock: 'sling', flame: 'flame', seed: 'seed', soul: 'soul', spear: 'ballista' }, BLASTS = { spark: 'burst', frost: 'frost', rock: 'rock', flame: 'burst', keg: 'keg' };
-  const BLOWS = { knight: 'blade', fox: 'blade', badger: 'blade', boar: 'blade', pikemen: 'blade', skeleton: 'blade', sparrows: 'peck' }; // anyone else uses claws or fists
+  const SOUNDS = { grow: 'grow', double: 'alarm', overtime: 'alarm', wake: 'horn', spin: 'spin', heal: 'heal', mend: 'heal', rally: 'rally', unload: 'ramp', dive: 'dive' };
+  const VOICES = { knight: 'armour', pikemen: 'armour', archers: 'quiver', bear: 'growl', badger: 'growl', troll: 'grunt', boar: 'snort', fox: 'yip', owl: 'hoot', sparrows: 'chirp', hedgehogs: 'rustle', wizard: 'magic', druid: 'magic', necromancer: 'bones', wyvern: 'screech', sapper: 'fuse', catapult: 'creak', ballista: 'creak', shields: 'shields', beehive: 'bees', treant: 'treant', siegetower: 'creak', bard: 'song', hextoad: 'ribbit', griffin: 'eagle' };
+  const SHOTS = { arrow: 'arrow', bolt: 'bolt', spark: 'spark', frost: 'frost', rock: 'sling', flame: 'flame', seed: 'seed', soul: 'soul', spear: 'ballista', note: 'lute', hex: 'croak' }, BLASTS = { hex: 'hex', spark: 'burst', frost: 'frost', rock: 'rock', flame: 'burst', keg: 'keg' };
+  const BLOWS = { knight: 'blade', fox: 'blade', badger: 'blade', boar: 'blade', pikemen: 'blade', skeleton: 'blade', sparrows: 'peck', shields: 'blade', soldier: 'blade', bee: 'sting' }; // anyone else uses claws or fists
   function hear(e) {
     if (e.type === 'hit') TW.sound.play(e.heavy ? 'heavy' : e.on !== 'troop' ? 'stone' : e.shot ? 'peck' : BLOWS[e.by] || 'claw');
     else if (e.type === 'blast') TW.sound.play(BLASTS[e.kind] || 'burst');
@@ -170,7 +170,8 @@
     }
     else if (e.type === 'death') { TW.sound.play(e.kind === 'troop' ? 'fall' : e.kind === 'tower' ? 'tower' : 'splinter'); if (e.kind === 'tower' && e.side === 1 && match.phase !== 'over') setTimeout(() => TW.sound.play('cheer'), 700); }
     else if (e.type === 'over') TW.sound.play(e.winner === 0 ? 'win' : e.winner === 1 ? 'lose' : 'draw');
-    else if (e.type === 'spellHit') TW.sound.play(e.card === 'fireball' ? 'fireball' : 'rain');
+    else if (e.type === 'spellHit') TW.sound.play({ fireball: 'fireball', gust: 'gust' }[e.card] || 'rain');
+    else if (e.type === 'emerge') TW.sound.play(e.card === 'bee' ? 'bees' : 'armour');
     else if (SOUNDS[e.type]) TW.sound.play(SOUNDS[e.type]);
   }
   const weak = new Set(); // the Player's Towers that have already rung the bell

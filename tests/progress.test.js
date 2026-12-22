@@ -14,8 +14,8 @@
   });
   test('every card can be unlocked, only from its own arena on', () => {
     const s = P.fresh(), r = B.rng(3); let arenas = 0;
-    for (let i = 0; i < 45; i++) { const out = win(s, r); if (out.arena) arenas++; if (out.chest.unlocked) eq(P.arenaOf(out.chest.unlocked) <= P.arena(s), true); }
-    eq(arenas, 3); eq(Object.keys(s.cards).length, 24);
+    for (let i = 0; i < 50; i++) { const out = win(s, r); if (out.arena) arenas++; if (out.chest.unlocked) eq(P.arenaOf(out.chest.unlocked) <= P.arena(s), true); }
+    eq(arenas, 5); eq(Object.keys(s.cards).length, 32);
   });
   test('every card has a rarity, and rarer ones need and give fewer copies', () => {
     for (const id of TW.pool) eq(TW.rarities.filter((r) => r.cards.includes(id)).length, 1);
@@ -25,17 +25,17 @@
     eq(seen.common > seen.rare && seen.rare > seen.heroic && seen.heroic > seen.fabled * 1.3, true); near(got.fabled / got.common, 0.2, 0.07);
   });
   test('beyond the last arena every 100 trophies bring a rank and a grand chest', () => {
-    const s = P.fresh(), r = B.rng(9); s.trophies = s.best = 670; eq(P.rank(599), null); eq(P.rank(670).next, 'Torchbearer');
+    const s = P.fresh(), r = B.rng(9); s.trophies = s.best = 1170; eq(P.rank(1099), null); eq(P.rank(1170).next, 'Torchbearer');
     const out = win(s, r); eq(out.rank, 'Torchbearer'); eq(out.chest.grand, true); eq(P.settle(s, 'loss', r).rank, null); eq(win(s, r).rank, null);
-    eq(P.rank(1300).name, 'Thornlord 2'); eq(P.rank(1200).name, 'Thornlord');
+    eq(P.rank(1800).name, 'Thornlord 2'); eq(P.rank(1700).name, 'Thornlord');
   });
   test('winning with a card ten times earns its first star and gold', () => {
     const s = P.fresh(), r = B.rng(9); for (let i = 0; i < 9; i++) eq(win(s, r).mastery.length, 0);
     const out = win(s, r); eq(out.mastery.length, 8); eq(P.stars(s, 'bear'), 1); eq(P.stars(s, 'wizard'), 0);
   });
   test('rivals bring cards they like, and a loss offers the same one again', () => {
-    const s = P.fresh(), r = B.rng(10); s.trophies = s.best = 700;
-    for (let i = 0; i < 40; i++) { const f = P.rival(s, r); eq(f.who.cards.filter((id) => f.deck.includes(id)).length >= 2, true); eq(P.rival(s, r, f.who, true).who, f.who); eq(P.rival(s, r, f.who).who === f.who, false); }
+    const s = P.fresh(), r = B.rng(10); s.trophies = s.best = 1200;
+    for (let i = 0; i < 60; i++) { const f = P.rival(s, r); eq(f.who.cards.filter((id) => f.deck.includes(id)).length >= 2, true); eq(P.rival(s, r, f.who, true).who, f.who); eq(P.rival(s, r, f.who).who === f.who, false); }
     for (const who of P.RIVALS) eq(who.cards.every((id) => TW.pool.includes(id) && (P.arenaOf(id) < 0 || P.ARENAS[P.arenaOf(id)].from <= who.from)), true);
   });
   test('an upgrade takes copies and gold, and stops at the top level', () => {

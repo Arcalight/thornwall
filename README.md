@@ -12,12 +12,12 @@ The owner tries each stage on their phone before the next one starts.
 4. Final art for all 16 Cards and the Towers, plus music (`music/compose.py` holds the notes, `sounds/make.py` the effects) (done)
 5. Trophies, 4 Arenas, instant Chests, gold, Card Levels, unlocks (done)
 6. Recorded instruments, weightier effects, and 8 more fantasy and medieval Cards (done)
-7. **Card Rarity** (current)
-8. Eight more Cards: [docs/next-cards.md](docs/next-cards.md)
+7. Card Rarity, named rivals, Ranks and mastery (done)
+8. **Eight more Cards and two more Arenas** (current). Ideas for later: [docs/next-cards.md](docs/next-cards.md)
 
-## The 24 Cards
+## The 32 Cards
 - Starting 8: Knight, Archers, Bear, Sparrows, Hedgehogs, Fox, Arrow Rain, Watchtower
-- Unlockable 16: Wizard (splash), Boar Rider (charges Towers), Owl Mage (flying, slows), Badger (hits all around it), Catapult (long-range siege), Fireball, Bramble Patch (slows and hurts), Rabbit Burrow (keeps sending out rabbits), Pikemen (long reach, double damage to big Troops), Gnome Sappers (blow up on buildings), Druid (heals friends), Ballista (slow, very hard hits), Troll (heals when left alone), Necromancer (raises skeletons), Wyvern (flying fire breath), War Horn (speeds up friends)
+- Unlockable 24: Wizard (splash), Boar Rider (charges Towers), Owl Mage (flying, slows), Badger (hits all around it), Catapult (long-range siege), Fireball, Bramble Patch (slows and hurts), Rabbit Burrow (keeps sending out rabbits), Pikemen (long reach, double damage to big Troops), Gnome Sappers (blow up on buildings), Druid (heals friends), Ballista (slow, very hard hits), Troll (heals when left alone), Necromancer (raises skeletons), Wyvern (flying fire breath), War Horn (speeds up friends), Shieldbearers (shots do half damage), Beehive (bees pour out when hit), Gust (blows Troops back), Treant (leaves brambles where it falls), Siege Tower (lands four soldiers at a building), Bard (speeds up Troops near it), Hex Toad (its curse weakens blows), Griffin Rider (flying, dives for a heavy first blow)
 
 ## Sound
 All music and effects are composed and mixed here. The instruments are recordings from the MuseScore General SoundFont (MIT licence, S. Christian Collins and others; parts by Frank Wen, Michael Cowgill, and CC0 samples by Versilian Studios), played by FluidSynth when the files are made.
@@ -25,7 +25,7 @@ All music and effects are composed and mixed here. The instruments are recording
 ## Progression
 The numbers are in `src/progress.js`.
 - A win gives 30 Trophies and a Chest that opens at once: gold, copies of Cards, and a new Card while the Arena still has one to unlock
-- A loss costs 10 Trophies (more in the last two Arenas) but gives a little gold, and never drops the Player out of an Arena
+- A loss costs 10 Trophies (more from the third Arena on) but gives a little gold, and never drops the Player out of an Arena
 - The Opponent's skill, Card Levels and Cards follow the Player's Trophies. Its Cards are never far above the Player's own Levels, and it eases off after losses in a row. It never cheats
 - Each Card Level adds 7% health and damage, up to Level 8. Towers are as strong as the average Card in their Deck
 - Every rival has a name, favourite Cards and a habit (`RIVALS`). Whoever beats the Player offers a rematch

@@ -64,7 +64,7 @@ A Card with an immediate effect on an area, playable anywhere.
 A Card that puts down a stationary structure that crumbles over time. Towers are not Buildings.
 
 **Patch**:
-Ground a Spell keeps affecting for a few seconds, such as a Bramble Patch.
+Ground a Spell keeps affecting for a few seconds, such as a Bramble Patch. A Treant leaves one too.
 
 **Pool**:
 All the Cards that exist. People and animals share one Pool and mix freely in a Deck.
@@ -85,6 +85,12 @@ A small fighter sent out by a Rabbit Burrow. It is not a Card.
 
 **Skeleton**:
 A small fighter raised by a Necromancer. It is not a Card.
+
+**Bee**:
+A tiny flyer that comes out of a Beehive when it is hit. It is not a Card.
+
+**Soldier**:
+A fighter that comes out of a Siege Tower. It is not a Card.
 
 ## Progression
 

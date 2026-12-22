@@ -3,12 +3,14 @@
 (function () {
   const TW = (window.Thornwall = window.Thornwall || {});
   const KEY = 'thornwall-progress', MAX = 8;
-  const WIN = 30, LOSS = [10, 10, 15, 25]; // Trophies; a loss by Arena
+  const WIN = 30, LOSS = [10, 10, 15, 25, 25, 30]; // Trophies; a loss by Arena
   const ARENAS = [ // `cards` can come out of a Chest from this Arena on
     { id: 'meadow', name: 'Mossy Meadow', from: 0, cards: ['wizard', 'badger', 'pikemen', 'boar'] },
     { id: 'orchard', name: 'Amber Orchard', from: 150, cards: ['owl', 'sapper', 'bramble', 'druid'] },
     { id: 'snow', name: 'Frostmere', from: 350, cards: ['troll', 'fireball', 'ballista', 'burrow'] },
     { id: 'night', name: 'Lantern Wood', from: 600, cards: ['necromancer', 'catapult', 'wyvern', 'warhorn'] },
+    { id: 'honey', name: 'Honeyhollow', from: 850, cards: ['shields', 'beehive', 'treant', 'gust'] },
+    { id: 'crag', name: 'Stormcrag', from: 1100, cards: ['siegetower', 'bard', 'griffin', 'hextoad'] },
   ];
   // what raising a Common Card from Level 1, 2, 3... takes; rarer Cards need a smaller share of the copies, as Chests hold fewer of them
   const COPIES = [2, 4, 8, 14, 22, 32, 45], GOLD = [20, 45, 90, 150, 240, 360, 500];
@@ -29,6 +31,13 @@
     { name: 'Captain Emberwing', face: 'wyvern', from: 600, cards: ['wyvern', 'owl', 'sparrows', 'fireball', 'bear'], habit: {} },
     { name: 'Siegemaster Quill', face: 'catapult', from: 600, cards: ['catapult', 'ballista', 'knight', 'wizard', 'fireball'], habit: { attackAt: 0.4 } },
     { name: 'Lady Hornsong', face: 'warhorn', from: 600, cards: ['warhorn', 'bear', 'pikemen', 'wizard', 'druid'], habit: {} },
+    { name: 'Sergeant Bulwark', face: 'shields', from: 850, cards: ['shields', 'knight', 'watchtower', 'boar', 'archers'], habit: { attackAt: 0.4 } },
+    { name: 'Auntie Honeydew', face: 'beehive', from: 850, cards: ['beehive', 'bear', 'sparrows', 'druid', 'gust'], habit: { attackAt: -0.7 } },
+    { name: 'Elder Rootbeard', face: 'treant', from: 850, cards: ['treant', 'bramble', 'druid', 'hedgehogs', 'boar'], habit: {} },
+    { name: 'Warden Highgate', face: 'siegetower', from: 1100, cards: ['siegetower', 'shields', 'archers', 'fireball', 'knight'], habit: { attackAt: 0.4 } },
+    { name: 'Merry Tobin Lark', face: 'bard', from: 1100, cards: ['bard', 'pikemen', 'boar', 'hedgehogs', 'archers'], habit: { attackAt: -1.5 } },
+    { name: 'Granny Wartwick', face: 'hextoad', from: 1100, cards: ['hextoad', 'necromancer', 'bramble', 'bear', 'owl'], habit: {} },
+    { name: 'Sky Marshal Talon', face: 'griffin', from: 1100, cards: ['griffin', 'wyvern', 'sparrows', 'gust', 'sapper'], habit: { attackAt: -0.7 } },
   ];
 
   const blank = (level = 1) => ({ level, copies: 0, wins: 0 });

@@ -56,6 +56,26 @@ def peak(y):
 
 
 # ---- materials ----
+def pluck(note, s):
+    """A gut string: a burst of noise going round a loop as long as one wave, losing its edge each time (Karplus-Strong)."""
+    n = int(SR / (440 * 2 ** ((note - 69) / 12)))
+    y = np.zeros(int(s * SR))
+    y[:n] = band(rnd.uniform(-1, 1, n * 3), None, 4200)[n:2 * n]
+    for a in range(n, len(y), n): # one turn of the loop at a time
+        turn = y[a - n:a]
+        y[a:a + n] = (.994 * (.5 * turn + .5 * np.roll(turn, 1)))[:len(y) - a]
+    return peak(fade(y, .001, .05))
+
+
+def buzz(s, f):
+    """Wings: a rough tone that wavers as the bee does."""
+    t = time(s)
+    wobble = 1 + .05 * np.sin(2 * np.pi * rnd.uniform(4, 8) * t + rnd.uniform(0, 6)) + .02 * np.sin(2 * np.pi * 19 * t)
+    turn = np.cumsum(f * wobble) / SR
+    y = band(2 * (turn % 1) - 1, 200, 3200) * (.7 + .3 * np.sin(2 * np.pi * rnd.uniform(5, 9) * t))
+    return peak(fade(y, s * .25, s * .4))
+
+
 def modes(freqs, decays, s, knock=0.0):
     """Something solid that rings: each frequency dies away at its own speed."""
     t, y = time(s), 0
@@ -216,6 +236,19 @@ SOUNDS = {
     'bones': lambda: hall(layers(*[(k * .045 + rnd.uniform(0, .02), rnd.uniform(.5, 1), wood(rnd.uniform(650, 1500), .02, .12)) for k in range(9)], (0, .5, recorded(CHOIR, [(0, 50, .5, 95), (0, 53, .5, 90)], .9))), .8, .3),
     'screech': lambda: hall(layers((0, 1, voice([620, 1250, 1050, 520], .6, [(1300, 1), (2600, .8), (3700, .4)], rough=48, breath=.4)), (.1, .4, fire(.5))), .8, .25),
     'fuse': lambda: layers((0, 1, band(noise(.7) * (rnd.random(int(.7 * SR)) > .8), 2200, 7500) * np.exp(-time(.7) / .4) * .5), (0, .6, wood(260, .06, .25)), (.12, .5, voice([430, 620, 540], .13, [(900, 1), (2000, .6)], breath=.2)), (.29, .5, voice([500, 740, 480], .17, [(900, 1), (2000, .6)], breath=.2))),
+    'lute': lambda: layers((0, 1, pluck(64, .5)), (.05, .7, pluck(69, .45))),
+    'song': lambda: hall(layers(*[(k * .11, 1, pluck(n, .9)) for k, n in enumerate((62, 66, 69, 74, 73, 69, 74))]), .8, .25),
+    'croak': lambda: layers((0, 1, voice([210, 330, 180], .2, [(500, 1), (1250, .8)], rough=52, breath=.15)), (.06, .5, air(.2, 900, 2600, .3))),
+    'ribbit': lambda: hall(layers((0, .8, voice([150, 210, 170], .2, [(480, 1), (1200, .8)], rough=38)), (.24, 1, voice([170, 300, 200], .28, [(560, 1), (1500, .8)], rough=44))), .4, .15),
+    'hex': lambda: hall(layers((0, .8, shimmer([1480, 1245, 1047, 880], .045, .5)), (0, .6, air(.35, 2200, 420, .15)), (0, .6, thump(110, 1.8, .07, .3))), .7, .3),
+    'sting': lambda: layers((0, .8, buzz(.12, 240)), (.03, .5, wood(1300, .012, .08))),
+    'bees': lambda: layers(*[(rnd.uniform(0, .12), .6, buzz(rnd.uniform(.55, .85), f)) for f in (178, 201, 226, 243, 262)]),
+    'ramp': lambda: hall(layers((0, .6, voice([190, 240, 210], .3, [(700, 1), (1500, .7)], rough=70, breath=.1)), *[(.03 * k, .3, steel(1500 + 90 * (k % 3), .03, .12)) for k in range(9)], (.32, 1, wood(130, .1, .45)), (.32, 1, thump(58, 2.2, .14, .5)), (.4, .5, wood(210, .06, .25))), .7, .2),
+    'dive': lambda: hall(layers((0, 1, air(.5, 380, 2600, .75)), (0, .35, voice([1500, 1900, 1300], .35, [(2200, 1), (3400, .7)], breath=.3))), .6, .2),
+    'gust': lambda: hall(layers((0, 1, air(.9, 240, 1500, .35, 1.4)), (.08, .7, air(.8, 700, 2700, .3, 1.6)), (0, .5, thump(75, 1.6, .12, .4)), *[(.15 + .07 * k, .2, air(.1, 1500, 4000, .3)) for k in range(6)]), .9, .25),
+    'shields': lambda: hall(layers((0, 1, wood(170, .07, .3)), (.01, .6, steel(620, .1, .4)), (.13, .9, wood(185, .07, .3)), (.14, .5, steel(690, .1, .4)), (.27, 1, wood(160, .08, .35)), (.27, .8, steel(560, .16, .5)), (.27, .7, thump(75, 2, .09, .35))), .6, .2),
+    'treant': lambda: hall(layers((0, 1, voice([75, 100, 85, 62], .8, [(320, 1), (700, .7), (1500, .3)], rough=24)), *[(.08 * k, .45, wood(rnd.uniform(130, 330), .05, .2)) for k in range(8)], *[(.1 + .09 * k, .4, air(.14, 1200, 3600, .3)) for k in range(6)]), .7, .2),
+    'eagle': lambda: hall(layers((0, 1, voice([1250, 1900, 1650, 1050], .5, [(1900, 1), (3300, .8)], rough=33, breath=.25)), (.1, .5, air(.4, 420, 1300, .4))), .9, .3),
     'creak': lambda: hall(layers((0, .9, voice([170, 215, 260, 240], .45, [(700, 1), (1500, .7)], rough=60, breath=.1)), (.42, .9, wood(190, .06, .3)), (.42, .6, thump(80, 2, .07, .3))), .4, .15),
     # cards turned over, each Rarity higher and longer than the last
     'flip1': lambda: layers((0, .7, air(.12, 700, 2200, .4)), (.05, .8, recorded(HARP, [(0, 74, .5, 95)], .7))),

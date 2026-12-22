@@ -29,7 +29,7 @@ TILE, ELEVATION = 56, 38  # pixels per tile
 # A character module may set SCALE (its size in the game), TURNS, LOOP (cycles a second of a walk that never stops)
 # and CARD (False: no portrait). One with a 'turn' joint turns only that part.
 TURNS = (0, 45, 90, 135, 180)
-CAST = ['bear', 'knight', 'archers', 'sparrows', 'hedgehogs', 'fox', 'watchtower', 'wizard', 'boar', 'owl', 'badger', 'catapult', 'burrow', 'rabbit', 'pikemen', 'sapper', 'druid', 'ballista', 'troll', 'necromancer', 'skeleton', 'wyvern', 'sidetower', 'kingtower']
+CAST = ['bear', 'knight', 'archers', 'sparrows', 'hedgehogs', 'fox', 'watchtower', 'wizard', 'boar', 'owl', 'badger', 'catapult', 'burrow', 'rabbit', 'pikemen', 'sapper', 'druid', 'ballista', 'troll', 'necromancer', 'skeleton', 'wyvern', 'shields', 'beehive', 'bee', 'treant', 'siegetower', 'soldier', 'bard', 'hextoad', 'griffin', 'sidetower', 'kingtower']
 
 def shot(scene, path):
     scene.render.filepath = path
