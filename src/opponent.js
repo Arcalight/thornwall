@@ -2,12 +2,16 @@
    what is on the Battlefield. In that view its home is always the bottom (large y). */
 (function () {
   const TW = (window.Thornwall = window.Thornwall || {});
-  /* `notice` is the chance of ever reacting to a given enemy fighter; the rest walk by unanswered. */
+  /* `line`: how close attackers may come before it defends (its Towers help near home). `alarm`: Elixir worth of
+     danger it lets the Towers handle alone. `thrift`: how good a target a Spell needs.
+     `notice` is the chance of ever reacting to a given enemy fighter; the rest walk by unanswered. */
   const LEVELS = {
-    easy: { think: 2.4, react: 2.2, notice: 0.4, slip: 0.4, attackAt: 9.5, spells: false, pushes: false },
-    medium: { think: 1.3, react: 1.1, notice: 1, slip: 0.12, attackAt: 8, spells: true, pushes: true },
-    hard: { think: 0.55, react: 0.45, notice: 1, slip: 0, attackAt: 7, spells: true, pushes: true },
+    easy: { think: 2.4, react: 2.2, notice: 0.4, slip: 0.4, attackAt: 9.5, line: 13.5, alarm: 0.9, thrift: 1, spells: false, pushes: false },
+    medium: { think: 1.7, react: 1.5, notice: 0.8, slip: 0.2, attackAt: 8.5, line: 13.5, alarm: 0.9, thrift: 1, spells: true, pushes: true },
+    hard: { think: 0.55, react: 0.45, notice: 1, slip: 0, attackAt: 9, line: 18.5, alarm: 1.6, thrift: 1.8, spells: true, pushes: true },
   };
+  const SPELL_BAR = { arrowrain: 1.9, fireball: 3, bramble: 2.2 }; // Elixir worth of Troops a Spell should catch
+  const SIEGE = ['bear', 'boar', 'catapult']; // Cards that go for Towers
   const LANES = [3.5, 14.5];
   const laneOf = (x) => (x < 9 ? 0 : 1);
   const worth = (e) => { const c = TW.cards[e.card]; return (c.cost / c.count) * (0.4 + 0.6 * (e.hp / e.maxHp)); };
@@ -40,25 +44,30 @@
     }
 
     function spell(v, foes) {
-      if (!ready(v).includes('arrowrain')) return null;
-      const c = TW.cards.arrowrain;
-      const tower = v.entities.find((e) => !e.mine && e.kind === 'tower' && e.hp <= c.towerDmg);
-      if (tower) return { card: 'arrowrain', x: tower.x, y: tower.y };
-      const troops = foes.filter((e) => e.kind === 'troop' && e.hp <= c.dmg);
-      let best = null, bestValue = 1.9;
-      for (const f of troops) {
-        const near = troops.filter((e) => Math.hypot(e.x - f.x, e.y - f.y) <= c.radius - 0.3), value = sum(near);
-        if (value >= bestValue) { bestValue = value; best = near; }
+      const have = ready(v).filter((id) => TW.cards[id].type === 'spell');
+      for (const id of have) {
+        const c = TW.cards[id], tower = v.entities.find((e) => !e.mine && e.kind === 'tower' && e.hp <= c.towerDmg);
+        if (tower && !c.lasts) return { card: id, x: tower.x, y: tower.y };
+      }
+      let best = null, bestGain = 0;
+      for (const id of have) {
+        const c = TW.cards[id], total = c.lasts ? c.dmg * (c.lasts / c.every) * 0.7 : c.dmg;
+        const gain = (e) => worth(e) * Math.min(1, total / e.hp) * (c.lasts && e.hp > total ? 1.6 : 1); // slowing is worth something too
+        const troops = foes.filter((e) => e.kind === 'troop' && !(c.groundOnly && e.air) && (!c.lasts || e.y > 15) && (c.lasts || e.hp <= c.dmg * 1.6));
+        for (const f of troops) {
+          const near = troops.filter((e) => Math.hypot(e.x - f.x, e.y - f.y) <= c.radius - 0.3), value = near.reduce((n, e) => n + gain(e), 0) - SPELL_BAR[id] * L.thrift;
+          if (value >= bestGain) { bestGain = value; best = { id, near }; }
+        }
       }
       if (!best) return null;
-      const mid = (k) => best.reduce((n, e) => n + e[k], 0) / best.length;
-      const lead = mid('y') < 20 ? Math.min(1.5, mid('speed')) : 0;
-      return { card: 'arrowrain', x: mid('x'), y: mid('y') + lead };
+      const near = best.near, mid = (k) => near.reduce((n, e) => n + e[k], 0) / near.length;
+      const lead = mid('y') < 20 ? Math.min(1.5, mid('speed')) * TW.cards[best.id].delay : 0;
+      return { card: best.id, x: mid('x'), y: mid('y') + lead };
     }
 
     function defend(v, foes, mine) {
-      const near = foes.filter((e) => e.kind === 'troop' && e.y > 13.5);
-      let lane = -1, worst = 0.9;
+      const near = foes.filter((e) => e.kind === 'troop' && e.y > L.line);
+      let lane = -1, worst = L.alarm;
       for (const l of [0, 1]) {
         const danger = sum(near.filter((e) => laneOf(e.x) === l)) - 0.9 * sum(mine.filter((e) => laneOf(e.x) === l && e.y > 14 || e.kind === 'building'));
         if (danger > worst) { worst = danger; lane = l; }
@@ -74,19 +83,20 @@
         card = ranked[0][1];
       }
       if (card === 'watchtower') return { card, x: lane ? 10.2 : 7.8, y: 21.5 };
+      if (card === 'burrow') return { card, x: lane ? 11.5 : 6.5, y: 23 };
       const inward = lane ? -1 : 1;
-      if (card === 'archers') return { card, x: main.x + inward * 2, y: Math.min(29, Math.max(20, main.y + 4)) };
+      if (TW.cards[card].shot) return { card, x: main.x + inward * 2, y: Math.min(29, Math.max(20, main.y + 4)) };
       return { card, x: main.x + inward * 0.5, y: Math.min(29, Math.max(17.6, main.y + 1.6)) };
     }
 
     function counter(id, foe, many) {
       const c = TW.cards[id];
-      if (foe.air) return c.hitsAir ? { archers: 4, watchtower: 2.5, sparrows: 2.4 }[id] || 1 : -9;
-      if (id === 'bear') return -9;
-      if (foe.buildingsOnly) return { fox: 4.6, hedgehogs: 3.4, sparrows: 3.6, watchtower: 3.6, knight: 2.4, archers: 2.6 }[id] || 1;
-      if (many >= 3) return { knight: 3, sparrows: 3, watchtower: 2.4, archers: 2.4, hedgehogs: 1.6, fox: 1.2 }[id] || 1;
-      if (foe.card === 'archers') return { knight: 3.2, hedgehogs: 2.6, fox: 2.8, sparrows: 1, archers: 2 }[id] || 1;
-      return { sparrows: 3, knight: 2.9, fox: 3, archers: 2.8, hedgehogs: 2.2, watchtower: 2.4 }[id] || 1;
+      if (foe.air) return c.hitsAir ? { archers: 4, wizard: 4, owl: 3.4, watchtower: 2.5, sparrows: 2.4 }[id] || 1 : -9;
+      if (SIEGE.includes(id)) return -9;
+      if (foe.buildingsOnly) return { fox: 4.6, hedgehogs: 3.4, sparrows: 3.6, watchtower: 3.6, knight: 2.4, archers: 2.6, badger: 2.8, wizard: 2.6, owl: 3, burrow: 2.6 }[id] || 1;
+      if (many >= 3) return { knight: 3, sparrows: 3, watchtower: 2.4, archers: 2.4, hedgehogs: 1.6, fox: 1.2, badger: 4.4, wizard: 4.2, owl: 3, burrow: 1.8 }[id] || 1;
+      if (['archers', 'wizard'].includes(foe.card)) return { knight: 3.2, hedgehogs: 2.6, fox: 2.8, sparrows: 1, archers: 2, badger: 3, wizard: 2.6, owl: 2.4, burrow: 1.4 }[id] || 1;
+      return { sparrows: 3, knight: 2.9, fox: 3, archers: 2.8, hedgehogs: 2.2, watchtower: 2.4, badger: 2.8, wizard: 2.6, owl: 2.8, burrow: 1.6 }[id] || 1;
     }
 
     function attack(v, foes, mine) {
@@ -96,22 +106,37 @@
       if (L.pushes) { // back up a sturdy Troop once it nears the river
         const lead = mine.filter((e) => e.kind === 'troop' && e.maxHp > 400 && e.y < 20.5 && e.hp > e.maxHp * 0.3).sort((a, b) => b.maxHp - a.maxHp)[0];
         const party = lead ? mine.filter((e) => Math.hypot(e.x - lead.x, e.y - lead.y) < 7) : [];
-        const card = lead && sum(party) < 13 && pick(lead.buildingsOnly ? ['fox', 'archers', 'knight', 'sparrows', 'hedgehogs'] : ['archers', 'sparrows', 'fox', 'hedgehogs']);
-        if (card) return { card, x: lead.x, y: Math.max(17.6, lead.y + (card === 'archers' ? 3 : 1.8)) };
+        const card = lead && sum(party) < 13 && pick(lead.buildingsOnly ? ['wizard', 'fox', 'owl', 'archers', 'badger', 'knight', 'sparrows', 'hedgehogs'] : ['wizard', 'archers', 'owl', 'sparrows', 'fox', 'hedgehogs']);
+        if (card) return { card, x: lead.x, y: Math.max(17.6, lead.y + (TW.cards[card].shot ? 3 : 1.8)) };
       }
       if (v.elixir < (v.rate > 1 ? L.attackAt - 1 : L.attackAt)) return null;
       const towers = [0, 1].map((l) => v.entities.find((e) => !e.mine && e.tower === 'side' && laneOf(e.x) === l));
       const weak = (t) => (t ? t.hp : 5000);
       let lane = weak(towers[0]) === weak(towers[1]) ? Math.floor(rand() * 2) : weak(towers[0]) < weak(towers[1]) ? 0 : 1;
       if (level === 'easy') lane = Math.floor(rand() * 2);
-      if (options.includes('bear')) return { card: 'bear', x: LANES[lane], y: level === 'easy' ? 19 : v.rate > 1 ? 23 : 28.5 };
-      if (level !== 'easy' && v.elixir < 9.5) return null; // no Bear in Hand: wait, then cycle something from the back
-      const card = pick(level === 'easy' ? ['knight', 'fox', 'hedgehogs', 'archers', 'sparrows'] : ['archers', 'knight', 'fox', 'hedgehogs', 'sparrows']);
+      const easy = level === 'easy';
+      if (ready(v).includes('burrow')) return { card: 'burrow', x: lane ? 12 : 6, y: 23 };
+      if (options.includes('bear')) return { card: 'bear', x: LANES[lane], y: easy ? 19 : v.rate > 1 ? 23 : 28.5 };
+      if (options.includes('boar')) return { card: 'boar', x: LANES[lane], y: 19.5 };
+      if (options.includes('catapult')) return { card: 'catapult', x: LANES[lane], y: 19 };
+      if (!easy && v.elixir < 9.5) return null; // nothing for Towers in Hand: wait, then cycle something from the back
+      const card = pick(easy ? ['knight', 'badger', 'fox', 'hedgehogs', 'archers', 'owl', 'wizard', 'sparrows'] : ['archers', 'knight', 'badger', 'owl', 'fox', 'wizard', 'hedgehogs', 'sparrows']);
       return card && { card, x: LANES[lane], y: level === 'easy' ? 18 : 27 };
     }
 
     return { think };
   }
 
-  TW.opponent = { create, levels: Object.keys(LEVELS) };
+  /* A fair, varied Deck: something for Towers, answers to flyers, and not too heavy. */
+  function deck(rand) {
+    for (;;) {
+      const rest = TW.pool.slice(), d = [];
+      while (d.length < 8) d.push(rest.splice(Math.floor(rand() * rest.length), 1)[0]);
+      const count = (f) => d.filter((id) => f(TW.cards[id], id)).length, cost = d.reduce((n, id) => n + TW.cards[id].cost, 0) / 8;
+      const spells = count((c) => c.type === 'spell'), siege = count((c, id) => SIEGE.includes(id));
+      if (siege >= 1 && siege <= 2 && spells >= 1 && spells <= 2 && count((c) => c.hitsAir) >= 2 && count((c) => c.type === 'building') <= 1 && cost <= 3.9) return d;
+    }
+  }
+
+  TW.opponent = { create, deck, levels: Object.keys(LEVELS) };
 })();

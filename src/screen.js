@@ -31,6 +31,14 @@
       if (e.kind === 'troop') puff(e.x, e.y - 0.4, 7, '#ffffff', 2.2, 0.22);
       else { puff(e.x, e.y - 0.8, e.kind === 'tower' ? 40 : 16, '#b8b3c6', 5, 0.34); puff(e.x, e.y - 0.8, 14, TEAM[e.side].main, 5, 0.26); }
       if (e.kind === 'tower') { shake = 0.5; fx.push({ kind: 'rubble', x: e.x, y: e.y, age: 0, life: 1e9 }); }
+    } else if (e.type === 'blast') {
+      const [color, n] = { spark: ['#ffb13d', 10], frost: ['#c9f4ff', 8], rock: ['#b8b3c6', 12] }[e.kind];
+      puff(e.x, e.y - 0.4, n, color, 3, 0.2); fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.r, age: 0, life: 0.25 });
+    } else if (e.type === 'spin') fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.r, age: 0, life: 0.25 });
+    else if (e.type === 'grow') puff(e.x, e.y, 16, '#6fbf4b', 4, 0.2);
+    else if (e.type === 'spellHit' && e.card === 'fireball') {
+      shake = Math.max(shake, 0.2); fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.radius, age: 0, life: 0.35 });
+      puff(e.x, e.y - 0.4, 22, '#ff8a35', 5, 0.36); puff(e.x, e.y - 0.4, 12, '#ffe27a', 4, 0.28);
     } else if (e.type === 'spellHit') {
       fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.radius, age: 0, life: 0.35 });
       for (let i = 0; i < 26; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * e.radius; fx.push({ kind: 'stuck', x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, age: 0, life: 0.7 + Math.random() * 0.4 }); }
@@ -73,6 +81,16 @@
     if (flash) c.filter = 'brightness(1.5)';
     TW.art.figure(c, e.card, sx, sy - (lift + drop) * v.tx, v.tx, { side: e.side, face: e.face, time: clock + e.id, step: e.moving ? clock * 9 * Math.max(0.8, e.speed) + e.id : 0, swing: Math.max(0, 1 - (m.t - e.struck) / 0.3) });
     c.filter = 'none'; c.globalAlpha = 1;
+    if (e.kind === 'troop' && e.slowUntil > m.t) { c.strokeStyle = '#c9f4ff'; c.lineWidth = 2.5; c.setLineDash([4, 4]); c.beginPath(); c.ellipse(sx, sy, e.r * v.tx * 1.35, e.r * v.tx * 0.75, 0, 0, 7); c.stroke(); c.setLineDash([]); }
+    if (TW.battle.charging(e)) { c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; for (const d of [-0.4, 0, 0.4]) { c.beginPath(); c.moveTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 0.7); c.lineTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 1.6); c.stroke(); } }
+  }
+
+  /* A growing Bramble Patch lies on the ground, under everyone's feet. */
+  function patch(s) {
+    const x = v.x(s.x), y = v.y(s.y), q = Math.min(1, (s.total - s.left) * 4, s.left * 3);
+    c.globalAlpha = q; c.fillStyle = 'rgba(52,92,40,.45)'; c.strokeStyle = TEAM[s.side].main; c.lineWidth = 2.5; c.beginPath(); c.ellipse(x, y, s.radius * v.tx, s.radius * v.ty, 0, 0, 7); c.fill(); c.stroke();
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.3) / 9) * s.radius * 0.8; TW.art.figure(c, 'bramble', x + Math.cos(a) * r * v.tx, y + Math.sin(a) * r * v.ty, v.tx * 0.85 * q, { side: s.side, face: i % 2 ? 1 : -1 }); }
+    c.globalAlpha = 1;
   }
 
   function effects(dt, onGround) {
@@ -100,7 +118,7 @@
     if (g.x === undefined) return;
     const x = v.x(g.x), y = v.y(g.y);
     c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.fillStyle = 'rgba(255,255,255,.22)';
-    const r = card.radius || (card.shot ? card.range + card.r : 0.9);
+    const r = card.radius || (card.shot && !card.buildingsOnly ? card.range + card.r : 0.9);
     c.beginPath(); c.ellipse(x, y, r * v.tx, r * v.ty, 0, 0, 7); c.fill(); c.stroke();
     if (card.type !== 'spell') { c.globalAlpha = 0.75; TW.art.figure(c, g.card, x, y - (card.air ? v.tx : 0), v.tx * 1.1, { side: 0, time: clock }); c.globalAlpha = 1; }
   }
@@ -115,15 +133,20 @@
     c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2; c.lineCap = 'round';
     for (let i = 0; i < 10; i++) { const x = ((i * 1.9 + clock * 0.5) % 17) + 0.2, y = 15.45 + ((i * 7) % 5) * 0.27; if (TW.battle.BRIDGES.some((b) => Math.abs(x + 0.35 - b) < 1.9)) continue; c.beginPath(); c.moveTo(v.x(x), v.y(y)); c.lineTo(v.x(x + 0.7), v.y(y)); c.stroke(); }
     effects(dt, true);
+    m.patches.forEach(patch);
     if (ghost) preview(m, ghost);
     for (const p of m.spells) {
       const x = v.x(p.x), y = v.y(p.y), q = 1 - p.left / p.total;
       c.strokeStyle = TEAM[p.side].main; c.lineWidth = 2.5; c.fillStyle = TEAM[p.side].main + '30'; c.beginPath(); c.ellipse(x, y, p.radius * v.tx, p.radius * v.ty, 0, 0, 7); c.fill(); c.stroke();
+      if (p.card === 'fireball') TW.art.figure(c, 'fireball', x - (1 - q) * 5 * v.tx, y - (1 - q) * 15 * v.ty, v.tx * 1.5, { side: p.side });
+      if (p.card !== 'arrowrain') continue;
       c.strokeStyle = '#7a4a22'; for (let i = 0; i < 18; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 18) * p.radius, up = (1 - q) * 14 + (i % 4) * 0.4; if (q < 0.35) break; c.beginPath(); c.moveTo(x + Math.cos(a) * r * v.tx, y + (Math.sin(a) * r - up) * v.ty); c.lineTo(x + Math.cos(a) * r * v.tx, y + (Math.sin(a) * r - up - 0.9) * v.ty); c.stroke(); }
     }
     for (const e of m.entities.slice().sort((a, b) => !!a.air - !!b.air || a.y - b.y)) thing(e, k, m);
     for (const p of m.shots) {
       const x = v.x(p.px + (p.x - p.px) * k), y = v.y(p.py + (p.y - p.py) * k) - v.tx * 1.1, a = Math.atan2((p.target.y - p.y) * v.ty, (p.target.x - p.x) * v.tx), l = v.tx * 0.38;
+      const ball = { spark: ['#ffb13d', '#fff3b0', 0.26], frost: ['#8fe3ff', '#ffffff', 0.24], rock: ['#a39fb5', '#d8d4e3', 0.34] }[p.kind];
+      if (ball) { c.lineWidth = 2; c.strokeStyle = INK; c.fillStyle = ball[0]; c.beginPath(); c.arc(x, y, ball[2] * v.tx, 0, 7); c.fill(); c.stroke(); c.fillStyle = ball[1]; c.beginPath(); c.arc(x - 1, y - 1, ball[2] * v.tx * 0.45, 0, 7); c.fill(); continue; }
       c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(x - Math.cos(a) * l, y - Math.sin(a) * l); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke();
       c.strokeStyle = p.kind === 'bolt' ? TEAM[p.side].light : '#ffd79a'; c.lineWidth = 2.5; c.stroke();
     }
@@ -131,7 +154,7 @@
     for (const e of m.entities) {
       const x = v.x(e.px + (e.x - e.px) * k), y = v.y(e.py + (e.y - e.py) * k);
       if (e.kind === 'tower') { if (e.tower === 'side' || !e.asleep) bar(x, e.side ? y - v.tx * (e.tower === 'king' ? 3.6 : 3.3) + 6 : y + v.ty * 1.15, v.tx * 2.5, e.hp / e.maxHp, e.side, String(Math.ceil(e.hp))); }
-      else if (e.hp < e.maxHp && e.deploy <= 0) bar(x, y - v.tx * (e.card === 'bear' ? 2.6 : e.kind === 'building' ? 3 : e.air ? 2.7 : e.r < 0.4 ? 1.2 : 2), v.tx * (e.r > 0.7 ? 1.6 : 1), e.hp / e.maxHp, e.side);
+      else if (e.hp < e.maxHp && e.deploy <= 0) bar(x, y - v.tx * (e.card === 'bear' ? 2.6 : e.card === 'boar' || e.card === 'wizard' ? 2.4 : e.card === 'burrow' ? 2.1 : e.card === 'owl' ? 3.4 : e.kind === 'building' ? 3 : e.air ? 2.7 : e.r < 0.4 ? 1.2 : 2), v.tx * (e.r > 0.7 ? 1.6 : 1), e.hp / e.maxHp, e.side);
     }
     if (banner && (banner.age += dt) < 2.2) {
       const q = Math.min(1, banner.age * 5, (2.2 - banner.age) * 4), size = Math.min(34, innerWidth / 13);

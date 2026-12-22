@@ -37,7 +37,7 @@ body:not(.playing) #hud, body:not(.playing) #panel { visibility: hidden; }
 @keyframes nudge { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
 
 .sheet { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; text-align: center; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 16px); }
-#menu { background: linear-gradient(rgba(36, 60, 48, .35), rgba(42, 26, 51, .88) 55%); }
+#menu, #decks { background: linear-gradient(rgba(36, 60, 48, .35), rgba(42, 26, 51, .88) 55%); }
 .dim { background: rgba(42, 26, 51, .74); }
 h1, .sheet > h2 { font-weight: 900; line-height: 1; color: var(--gold); -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; }
 h1 { font-size: min(17vw, 76px); } .sheet > h2 { font-size: 52px; }
@@ -49,10 +49,17 @@ h1 { font-size: min(17vw, 76px); } .sheet > h2 { font-size: 52px; }
 .big:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .easy { background: #8fe06a; } .medium { background: var(--gold); } .hard { background: #ff8278; }
 .deckbox { background: rgba(42, 26, 51, .8); border-radius: 18px; padding: 14px; width: 100%; max-width: 420px; }
-.deckbox h2 { font-size: 16px; margin-bottom: 12px; }
-#deck { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 10px; }
+.deckbox h2, .deckbox h3 { font-size: 16px; margin-bottom: 12px; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 10px; }
 .mini { position: relative; } .mini canvas { display: block; width: 100%; border-radius: 10px; border: 2px solid var(--ink); }
+#edit { margin-top: 10px; }
+#decks { justify-content: safe center; } #decks > h2 { font-size: 40px; } #decks .big { flex: none; min-width: 210px; }
+.deckbox small { font-size: 14px; opacity: .85; margin-left: 6px; }
+.mini.picked { transform: translateY(-4px); } .mini.picked canvas { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+#swap { min-height: 42px; max-width: 380px; font-size: 15px; }
 #about { margin-top: 12px; font-size: 15px; }
 .how { max-width: 360px; font-size: 15px; }
 .plain { min-height: 44px; padding: 8px 18px; border-radius: 12px; background: rgba(255, 244, 220, .16); }
-@media (max-height: 700px) { #hand { max-width: 380px; } .sheet { gap: 10px; } #deck { grid-template-columns: repeat(8, 1fr); gap: 7px; } .mini i { transform: scale(.75); } }
+@media (max-height: 700px) { #hand { max-width: 380px; } .sheet { gap: 10px; } .cards { grid-template-columns: repeat(8, 1fr); gap: 7px; } .mini i { transform: scale(.75); } }
+#decks .cards { grid-template-columns: repeat(4, 1fr); gap: 12px 10px; } #decks .mini i { transform: none; }
+#decks { background: linear-gradient(#2f5a3c, var(--plum) 55%); }

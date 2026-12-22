@@ -91,7 +91,7 @@
   test('a beginner usually destroys a tower on easy before time runs out', () => {
     let took = 0;
     for (let i = 0; i < 20; i++) {
-      const m = B.create({ seed: 300 + i }), me = beginner(700 + i), foe = TW.opponent.create({ level: 'easy', seed: 500 + i });
+      const m = B.create({ seed: 300 + i, decks: [TW.starterDeck, TW.opponent.deck(B.rng(i))] }), me = beginner(700 + i), foe = TW.opponent.create({ level: 'easy', seed: 500 + i });
       while (m.phase === 'regulation' && !m.sides[0].towersTaken) {
         [me, foe.think].forEach((think, s) => { const p = think(B.viewFor(m, s)); if (p) B.play(m, s, p.hand, p.x, p.y); });
         B.step(m); m.events.length = 0;
@@ -102,8 +102,60 @@
     eq(took >= 12, true);
   });
 
+  const all = (m, id) => m.entities.filter((e) => e.card === id);
+  test('the pool has 16 cards and the starter deck uses eight of them', () => {
+    eq(TW.pool.length, 16); eq(TW.starterDeck.every((id) => TW.pool.includes(id)), true); eq(TW.pool.includes('rabbit'), false);
+  });
+  test('the wizard blasts a whole group', () => {
+    const m = B.create({ seed: 11 }); put(m, 0, 'wizard', 9, 18.5); put(m, 1, 'hedgehogs', 9, 14); run(m, 6);
+    eq(all(m, 'hedgehogs').length, 0); eq(all(m, 'wizard').length, 1);
+  });
+  test('the boar rider hits twice as hard after a run-up', () => {
+    const m = B.create({ seed: 12 }); put(m, 0, 'boar', 3.5, 18); const t = tower(m, 1, 3.5);
+    while (t.hp === 1400 && m.t < 20) B.step(m);
+    eq(t.hp, 1400 - 250); run(m, 1.7); eq(t.hp, 1400 - 375);
+  });
+  test('the owl slows what it hits', () => {
+    const m = B.create({ seed: 13 }); put(m, 0, 'owl', 9, 18); put(m, 1, 'knight', 9, 14); run(m, 3.5);
+    eq(all(m, 'knight')[0].slowUntil > m.t, true);
+  });
+  test('the badger hits everyone around it, but not flyers', () => {
+    const m = B.create({ seed: 14 }); put(m, 0, 'badger', 3.5, 18); put(m, 1, 'hedgehogs', 3.5, 14); run(m, 5.5); eq(all(m, 'hedgehogs').length, 0);
+    const n = B.create({ seed: 14 }); put(n, 0, 'badger', 9, 18); put(n, 1, 'sparrows', 9, 14); run(n, 4); eq(all(n, 'sparrows').length, 5);
+  });
+  test('the catapult outranges a side tower', () => {
+    const m = B.create({ seed: 15 }); put(m, 0, 'catapult', 3.5, 18); run(m, 20);
+    eq(tower(m, 1, 3.5).hp < 1400, true); eq(all(m, 'catapult')[0].hp, TW.cards.catapult.hp);
+  });
+  test('the fireball hits hard but is weaker on towers', () => {
+    const m = B.create({ seed: 16 }); put(m, 1, 'knight', 3.5, 9); put(m, 0, 'fireball', 3.5, 8); run(m, 1.3);
+    eq(all(m, 'knight')[0].hp, 690 - 330); eq(tower(m, 1, 3.5).hp, 1400 - 115);
+  });
+  test('the bramble patch slows and hurts ground troops only, then withers', () => {
+    const m = B.create({ seed: 17 }); put(m, 1, 'knight', 9, 13); put(m, 1, 'owl', 9, 13); put(m, 0, 'bramble', 9, 13); run(m, 2);
+    eq(all(m, 'knight')[0].hp < 690, true); eq(all(m, 'knight')[0].slowUntil > m.t, true); eq(all(m, 'owl')[0].hp, 400);
+    run(m, 5); eq(m.patches.length, 0);
+  });
+  test('the rabbit burrow sends out pairs until it crumbles', () => {
+    const m = B.create({ seed: 18 }); put(m, 0, 'burrow', 9, 21); run(m, 2.5); eq(all(m, 'rabbit').length, 2); run(m, 5.5); eq(all(m, 'rabbit').length, 4);
+    run(m, 30); eq(all(m, 'burrow').length, 0);
+  });
+  test('a bear is not trapped between a tower and a burrow', () => {
+    const m = B.create({ seed: 19 }); put(m, 0, 'bear', 3.5, 28.5); put(m, 0, 'burrow', 6, 23); run(m, 20);
+    eq(all(m, 'bear')[0].y < 20, true);
+  });
+  test('archers walk along the bank to reach a flyer over the river', () => {
+    const m = B.create({ seed: 20 }); put(m, 0, 'archers', 3.5, 17.5); put(m, 1, 'owl', 9, 14); run(m, 1.1);
+    const owl = all(m, 'owl')[0]; owl.speed = 0; owl.y = 16; owl.dmg = 0; run(m, 14); eq(owl.hp < 400, true);
+  });
+  test('opponent decks hold eight different cards with a tower attacker and answers to flyers', () => {
+    const r = B.rng(1);
+    for (let i = 0; i < 50; i++) { const d = TW.opponent.deck(r); eq(new Set(d).size, 8); eq(d.some((id) => TW.cards[id].buildingsOnly), true); eq(d.filter((id) => TW.cards[id].hitsAir).length >= 2, true); }
+  });
+
+  /* Seeds come in pairs that share two Decks, so with the levels swapped each level plays both. */
   function duel(a, b, seed) {
-    const m = B.create({ seed }), ops = [a, b].map((level, i) => TW.opponent.create({ level, seed: seed * 7 + i }));
+    const r = B.rng(seed >> 1), m = B.create({ seed, decks: [TW.opponent.deck(r), TW.opponent.deck(r)] }), ops = [a, b].map((level, i) => TW.opponent.create({ level, seed: seed * 7 + i }));
     const still = new Map(); let stuck = 0, plays = 0, most = 0;
     while (m.phase !== 'over') {
       for (const s of [0, 1]) { const p = ops[s].think(B.viewFor(m, s)); if (p) { const r = B.play(m, s, p.hand, p.x, p.y); if (!r.ok) throw Error('illegal play: ' + r.why); plays++; } }
@@ -130,7 +182,7 @@
     return out;
   }
   test('harder opponents beat easier ones and nobody gets stuck', () => {
-    const he = series('hard', 'easy', 20), me = series('medium', 'easy', 20), hm = series('hard', 'medium', 20);
-    eq(he.a >= 16, true); eq(me.a >= 13, true); eq(hm.a >= 12, true); eq(he.stuck + me.stuck + hm.stuck, 0);
+    const he = series('hard', 'easy', 20), me = series('medium', 'easy', 20), hm = series('hard', 'medium', 60);
+    eq(he.a >= 16, true); eq(me.a >= 13, true); eq(hm.a >= 34, true); eq(he.stuck + me.stuck + hm.stuck, 0);
   });
 })();

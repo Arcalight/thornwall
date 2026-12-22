@@ -63,6 +63,9 @@ A Card with an immediate effect on an area, playable anywhere.
 **Building**:
 A Card that puts down a stationary structure that crumbles over time. Towers are not Buildings.
 
+**Patch**:
+Ground a Spell keeps affecting for a few seconds, such as a Bramble Patch.
+
 **Pool**:
 All the Cards that exist. People and animals share one Pool and mix freely in a Deck.
 _Avoid_: Faction, collection
@@ -76,6 +79,9 @@ The four Cards a side can play right now. A played Card goes to the back of the 
 **Elixir**:
 The resource spent to play Cards. It refills over time, up to ten.
 _Avoid_: Mana, energy
+
+**Rabbit**:
+A small fighter sent out by a Rabbit Burrow. It is not a Card.
 
 ## Progression
 

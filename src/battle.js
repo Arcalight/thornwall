@@ -7,6 +7,7 @@
   const DT = 1 / 30;
   const REGULATION = 180, OVERTIME = 120, DOUBLE_AT = 120;
   const ELIXIR_MAX = 10, ELIXIR_START = 5, ELIXIR_TIME = 2.8, DEPLOY_TIME = 1, SHOT_SPEED = 11;
+  const SLOWED = 0.6; // how fast a slowed fighter moves and strikes
 
   const TOWER = {
     side: { hp: 1400, dmg: 50, hitTime: 0.8, range: 6, r: 1.4 },
@@ -30,7 +31,7 @@
   function create({ seed = Date.now(), decks = [TW.starterDeck, TW.starterDeck] } = {}) {
     const m = {
       t: 0, phase: 'regulation', winner: null, reason: '', random: rng(seed), nextId: 1,
-      entities: [], shots: [], spells: [], events: [], sides: [],
+      entities: [], shots: [], spells: [], patches: [], events: [], sides: [],
     };
     for (let s = 0; s < 2; s++) {
       const cycle = decks[s].slice();
@@ -52,7 +53,7 @@
   }
 
   function add(m, e) {
-    Object.assign(e, { id: m.nextId++, maxHp: e.hp, px: e.x, py: e.y, cd: 0, target: null, scan: 0, moving: false, struck: -9, hurt: -9, face: e.side ? 1 : -1 });
+    Object.assign(e, { id: m.nextId++, maxHp: e.hp, px: e.x, py: e.y, cd: 0, target: null, scan: 0, slowUntil: -9, run: 0, moving: false, struck: -9, hurt: -9, face: e.side ? 1 : -1 });
     m.entities.push(e);
     return e;
   }
@@ -87,15 +88,21 @@
       m.spells.push({ side, card: id, x, y, radius: c.radius, left: c.delay, total: c.delay });
       return { ok: true };
     }
-    for (let i = 0; i < c.count; i++) {
-      const a = (i / c.count) * Math.PI * 2 + (c.count === 2 ? 0 : -Math.PI / 2), spread = c.count > 1 ? 0.5 + c.count * 0.08 : 0;
+    field(m, side, c, c.count, x, y, DEPLOY_TIME);
+    return { ok: true };
+  }
+
+  /* Put a Card's fighters (or Building) on the Battlefield. */
+  function field(m, side, c, count, x, y, deploy) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + (count === 2 ? 0 : -Math.PI / 2), spread = count > 1 ? 0.5 + count * 0.08 : 0;
       add(m, {
-        side, kind: c.type, card: id, x: clamp(x + Math.cos(a) * spread, 0.5, W - 0.5), y: clamp(y + Math.sin(a) * spread, 0.5, H - 0.5),
+        side, kind: c.type, card: c.id, x: clamp(x + Math.cos(a) * spread, 0.5, W - 0.5), y: clamp(y + Math.sin(a) * spread, 0.5, H - 0.5),
         r: c.r, hp: c.hp, dmg: c.dmg, hitTime: c.hitTime, range: c.range, sight: c.sight, speed: c.speed, mass: c.mass,
-        air: c.air, hitsAir: c.hitsAir, buildingsOnly: c.buildingsOnly, shot: c.shot, life: c.life, deploy: DEPLOY_TIME,
+        air: c.air, hitsAir: c.hitsAir, buildingsOnly: c.buildingsOnly, shot: c.shot, splash: c.splash, slow: c.slow, around: c.around,
+        charge: c.charge, spawn: c.spawn, spawnIn: 1, life: c.life, deploy,
       });
     }
-    return { ok: true };
   }
 
   function hurt(m, t, amount) {
@@ -139,6 +146,17 @@
     return best;
   }
 
+  /* Damage from `from` (a fighter or its shot) to every rival within `reach` of a point. */
+  function burst(m, from, x, y, reach) {
+    for (const t of m.entities) {
+      if (t.side === from.side || !alive(t) || t.deploy > 0 || (t.air && !from.hitsAir) || Math.hypot(t.x - x, t.y - y) - t.r > reach) continue;
+      hurt(m, t, from.dmg);
+      if (from.slow) t.slowUntil = m.t + from.slow;
+    }
+  }
+  const pace = (m, e) => (e.slowUntil > m.t ? SLOWED : 1);
+  const charging = (e) => !!e.charge && e.run >= e.charge;
+
   const zone = (y) => (y >= BANK_BOT ? 1 : y <= BANK_TOP ? -1 : 0);
   const onBridge = (x) => BRIDGES.find((b) => Math.abs(x - b) <= BRIDGE_HALF + 0.01);
 
@@ -147,7 +165,10 @@
     if (e.air) return t;
     const ze = zone(e.y), zt = zone(t.y);
     let goal = { x: t.x, y: t.y };
-    if (ze === 0) {
+    if (zt === 0 && !onBridge(t.x)) { // a flyer over open water: shoot from the bank
+      const home = ze || (e.y >= (BANK_TOP + BANK_BOT) / 2 ? 1 : -1), bank = home > 0 ? BANK_BOT + 0.3 : BANK_TOP - 0.3;
+      goal = { x: ze ? t.x : e.x, y: bank };
+    } else if (ze === 0) {
       const b = onBridge(e.x), same = zt === 0 && onBridge(t.x) === b;
       if (!same) {
         const down = zt === 0 ? t.y > e.y : zt > 0;
@@ -171,20 +192,33 @@
       if (along < firstAlong) { firstAlong = along; first = { o, across }; }
     }
     if (!first) return goal;
-    const { o, across } = first;
-    let dir = across > 0 ? -1 : 1; // pass on the side we are already on
-    if (Math.abs(across) < 0.15) dir = (9 - o.x) * -uy >= 0 ? 1 : -1; // dead ahead: pass on the inside
-    const reach = o.r + e.r + 0.25;
-    return { x: o.x - uy * reach * dir, y: o.y + ux * reach * dir };
+    // structures too close together to squeeze between count as one obstacle
+    const block = [first.o];
+    for (const q of block) for (const o of m.entities) if (o.kind !== 'troop' && alive(o) && o !== t && !block.includes(o) && gap(o, q) < 2 * e.r + 0.1) block.push(o);
+    const way = (dir) => { // the point that clears the whole obstacle on one side
+      let far = null, most = -Infinity;
+      for (const o of block) { const out = ((o.x - e.x) * -uy + (o.y - e.y) * ux) * dir + o.r + e.r + 0.25; if (out > most) { most = out; far = o; } }
+      const reach = far.r + e.r + 0.25, p = { x: far.x - uy * reach * dir, y: far.y + ux * reach * dir };
+      if (p.x < e.r || p.x > W - e.r) most += 50;
+      return { p, most };
+    };
+    const a = way(1), b = way(-1);
+    if (Math.abs(a.most - b.most) < 0.3) return (9 - first.o.x) * -uy >= 0 ? a.p : b.p; // dead ahead: pass on the inside
+    return a.most < b.most ? a.p : b.p;
   }
 
   function act(m, e) {
     if (e.deploy > 0) { e.deploy -= DT; return; }
-    e.cd = Math.max(0, e.cd - DT);
+    e.cd = Math.max(0, e.cd - DT * pace(m, e));
     e.moving = false;
     if (e.life) {
       e.hp -= (e.maxHp / e.life) * DT;
       if (e.hp <= 0) { e.hp = 1; hurt(m, e, 1); return; }
+    }
+    if (e.spawn) {
+      e.spawnIn -= DT;
+      if (e.spawnIn <= 0) { e.spawnIn = e.spawn.every; field(m, e.side, TW.cards[e.spawn.card], e.spawn.count, e.x, e.y + (e.side ? 1 : -1) * (e.r + 0.4), 0.4); }
+      return;
     }
     if (e.asleep) return;
     e.scan -= DT;
@@ -201,18 +235,22 @@
       e.cd = e.hitTime;
       e.struck = m.t;
       if (e.shot) {
-        m.shots.push({ side: e.side, kind: e.shot, x: e.x, y: e.y, px: e.x, py: e.y, target: foe, dmg: e.dmg });
+        m.shots.push({ side: e.side, kind: e.shot, x: e.x, y: e.y, px: e.x, py: e.y, target: foe, dmg: e.dmg, splash: e.splash, slow: e.slow, hitsAir: e.hitsAir });
         m.events.push({ type: 'shoot', kind: e.shot, x: e.x, y: e.y });
       } else {
-        hurt(m, foe, e.dmg);
-        m.events.push({ type: 'hit', x: foe.x, y: foe.y, heavy: e.dmg > 100 });
+        const rush = charging(e);
+        if (e.around) { burst(m, e, e.x, e.y, e.r + e.around); m.events.push({ type: 'spin', x: e.x, y: e.y, r: e.r + e.around }); }
+        else hurt(m, foe, e.dmg * (rush ? 2 : 1));
+        m.events.push({ type: 'hit', x: foe.x, y: foe.y, heavy: e.dmg > 100 || rush });
       }
+      e.run = 0;
       return;
     }
     if (!e.speed) return;
     const g = waypoint(m, e, foe), dx = g.x - e.x, dy = g.y - e.y, len = Math.hypot(dx, dy);
     if (len < 0.001) return;
-    const step = Math.min(len, e.speed * DT);
+    const slowed = e.slowUntil > m.t, step = Math.min(len, e.speed * (charging(e) ? 1.6 : 1) * pace(m, e) * DT);
+    e.run = slowed ? 0 : e.run + step;
     e.x += (dx / len) * step;
     e.y += (dy / len) * step;
     e.moving = true;
@@ -233,6 +271,10 @@
       const wa = a.kind !== 'troop' ? 0 : b.kind !== 'troop' ? 1 : b.mass / (a.mass + b.mass), wb = b.kind !== 'troop' ? 0 : 1 - wa;
       a.x -= (dx / d) * push * wa; a.y -= (dy / d) * push * wa;
       b.x += (dx / d) * push * wb; b.y += (dy / d) * push * wb;
+      if (a.side === b.side && !fixed && a.moving !== b.moving) { // queued behind a friend who is busy striking: slip past
+        const [q, k] = a.moving ? [a, -1] : [b, 1], slip = 0.6 * DT * k;
+        q.x += (dy / d) * slip; q.y -= (dx / d) * slip;
+      }
       if (a.side !== b.side && !fixed) { // rivals meeting head-on slide past each other, each to its own right
         const slip = 0.6 * DT;
         if (a.moving) { a.x -= (dy / d) * slip; a.y += (dx / d) * slip; }
@@ -269,18 +311,34 @@
     for (const p of m.shots) {
       p.px = p.x; p.py = p.y;
       const d = dist(p, p.target), s = SHOT_SPEED * DT;
-      if (d <= s + 0.2) { p.done = true; hurt(m, p.target, p.dmg); m.events.push({ type: 'hit', x: p.target.x, y: p.target.y }); }
+      if (d <= s + 0.2) {
+        p.done = true;
+        if (p.splash) { burst(m, p, p.target.x, p.target.y, p.splash); m.events.push({ type: 'blast', kind: p.kind, x: p.target.x, y: p.target.y, r: p.splash }); }
+        else { hurt(m, p.target, p.dmg); m.events.push({ type: 'hit', x: p.target.x, y: p.target.y }); }
+      }
       else { p.x += ((p.target.x - p.x) / d) * s; p.y += ((p.target.y - p.y) / d) * s; }
     }
-    m.shots = m.shots.filter((p) => !p.done && alive(p.target));
+    m.shots = m.shots.filter((p) => !p.done && (p.splash || alive(p.target))); // a splash shot still lands where its target fell
     for (const s of m.spells) {
       s.left -= DT;
       if (s.left > 0) continue;
       const c = TW.cards[s.card];
+      if (c.lasts) { m.patches.push({ side: s.side, card: s.card, x: s.x, y: s.y, radius: c.radius, left: c.lasts, total: c.lasts, tick: 0 }); m.events.push({ type: 'grow', card: s.card, x: s.x, y: s.y }); continue; }
       for (const e of m.entities) if (e.side !== s.side && alive(e) && dist(e, s) <= s.radius + e.r) hurt(m, e, e.kind === 'tower' ? c.towerDmg : c.dmg);
       m.events.push({ type: 'spellHit', card: s.card, x: s.x, y: s.y, radius: s.radius });
     }
     m.spells = m.spells.filter((s) => s.left > 0);
+    for (const s of m.patches) {
+      const c = TW.cards[s.card], bite = (s.tick -= DT) <= 0;
+      s.left -= DT;
+      if (bite) s.tick += c.every;
+      for (const e of m.entities) {
+        if (e.side === s.side || !alive(e) || (e.air && c.groundOnly) || dist(e, s) > s.radius + e.r) continue;
+        if (e.kind === 'troop') e.slowUntil = Math.max(e.slowUntil, m.t + 0.2);
+        if (bite) hurt(m, e, e.kind === 'tower' ? c.towerDmg : c.dmg);
+      }
+    }
+    m.patches = m.patches.filter((s) => s.left > 0);
     m.entities = m.entities.filter((e) => alive(e));
     separate(m);
     judge(m);
@@ -322,5 +380,5 @@
     };
   }
 
-  TW.battle = { W, H, BANK_TOP, BANK_BOT, BRIDGES, BRIDGE_HALF, DT, ELIXIR_MAX, create, step, play, canPlace, sideTowerUp, elixirRate, timeLeft, viewFor, rng };
+  TW.battle = { W, H, BANK_TOP, BANK_BOT, BRIDGES, BRIDGE_HALF, DT, ELIXIR_MAX, charging, create, step, play, canPlace, sideTowerUp, elixirRate, timeLeft, viewFor, rng };
 })();

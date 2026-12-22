@@ -12,7 +12,19 @@
     fox: troop({ name: 'Fox', cost: 4, hp: 520, dmg: 270, hitTime: 1.6, range: 0.5, speed: 1.5, r: 0.45, mass: 4, blurb: 'Fast, fragile duelist' }),
     arrowrain: { type: 'spell', name: 'Arrow Rain', cost: 3, dmg: 115, towerDmg: 40, radius: 3.5, delay: 1, blurb: 'Hits a wide area' },
     watchtower: { type: 'building', name: 'Watchtower', cost: 4, count: 1, hp: 700, dmg: 50, hitTime: 0.9, range: 4.8, sight: 4.8, speed: 0, r: 0.9, mass: 1e9, air: false, hitsAir: true, shot: 'arrow', life: 30, blurb: 'Defensive building' },
+
+    wizard: troop({ name: 'Wizard', cost: 5, hp: 340, dmg: 130, hitTime: 1.5, range: 4.6, speed: 1, r: 0.45, mass: 4, hitsAir: true, shot: 'spark', splash: 1.3, blurb: 'Blasts groups from range' }),
+    boar: troop({ name: 'Boar Rider', cost: 4, hp: 780, dmg: 125, hitTime: 1.6, range: 0.4, speed: 1.3, r: 0.6, mass: 8, sight: 7, buildingsOnly: true, charge: 2.5, blurb: 'Charges Towers for a double hit' }),
+    owl: troop({ name: 'Owl Mage', cost: 4, hp: 400, dmg: 55, hitTime: 1.5, range: 4, speed: 1, r: 0.45, mass: 4, air: true, hitsAir: true, shot: 'frost', splash: 0.9, slow: 2, blurb: 'Flies and slows enemies' }),
+    badger: troop({ name: 'Badger', cost: 4, hp: 900, dmg: 105, hitTime: 1.5, range: 0.5, speed: 1, r: 0.55, mass: 7, around: 1.2, blurb: 'Hits everything around it' }),
+    catapult: troop({ name: 'Catapult', cost: 5, hp: 420, dmg: 165, hitTime: 3, range: 6.4, speed: 0.7, r: 0.7, mass: 10, sight: 7, buildingsOnly: true, shot: 'rock', splash: 1.2, blurb: 'Outranges Towers, helpless up close' }),
+    fireball: { type: 'spell', name: 'Fireball', cost: 4, dmg: 330, towerDmg: 115, radius: 2.3, delay: 1.2, blurb: 'Heavy damage in a small area' },
+    bramble: { type: 'spell', name: 'Bramble Patch', cost: 3, dmg: 14, towerDmg: 4, radius: 2.8, delay: 0.6, lasts: 5, every: 0.5, groundOnly: true, blurb: 'Slows and hurts ground Troops' },
+    burrow: { type: 'building', name: 'Rabbit Burrow', cost: 4, count: 1, hp: 650, dmg: 0, hitTime: 1, range: 0, sight: 0, speed: 0, r: 0.9, mass: 1e9, air: false, life: 36, spawn: { card: 'rabbit', count: 2, every: 5.5 }, blurb: 'Keeps sending out rabbits' },
   };
+  TW.pool = Object.keys(TW.cards);
+  // Not a Card: only ever comes out of a Burrow. Its cost is what one is worth to the Opponent's planning.
+  TW.cards.rabbit = troop({ name: 'Rabbit', cost: 0.6, hp: 70, dmg: 42, hitTime: 1.1, range: 0.4, speed: 1.5, r: 0.33, mass: 2 });
   for (const id in TW.cards) TW.cards[id].id = id;
 
   TW.starterDeck = ['knight', 'archers', 'bear', 'sparrows', 'hedgehogs', 'fox', 'arrowrain', 'watchtower'];

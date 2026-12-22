@@ -6,16 +6,19 @@ All names, art and sounds are original. Terms: [GLOSSARY.md](GLOSSARY.md). Decis
 
 ## Stages
 The owner tries each stage on their phone before the next one starts.
-1. **Playable battle with stand-in art** (current): 8 starting Cards, Practice at three difficulties
-2. One trial Blender character
-3. All 16 Cards with final art, plus music
-4. Trophies, 4 Arenas, instant Chests, gold, Card Levels, unlocks
+1. **Playable battle with stand-in art** (done): Practice at three difficulties
+2. **All 16 Cards with stand-in art, and a Deck picker** (current)
+3. One trial Blender character, the Bear
+4. Final art for all 16 Cards, plus music
+5. Trophies, 4 Arenas, instant Chests, gold, Card Levels, unlocks
 
 ## The 16 Cards
 - Starting 8: Knight, Archers, Bear, Sparrows, Hedgehogs, Fox, Arrow Rain, Watchtower
 - Unlockable 8: Wizard (splash), Boar Rider (charges Towers), Owl Mage (flying, slows), Badger (hits all around it), Catapult (long-range siege), Fireball, Bramble Patch (slows and hurts), Rabbit Burrow (keeps sending out rabbits)
 
-## Agreed for stage 4
+Until stage 5 adds unlocks, all 16 can be put in the Deck. The Opponent brings a random fair Deck each Battle.
+
+## Agreed for stage 5
 - Difficulty and the Opponent's Card Levels follow the Player's Trophies; the Opponent never cheats
 - A win gives a Chest that opens at once. A loss costs a few Trophies and gives a little gold, and never drops the Player out of an Arena
 - Progress is saved on each phone; no accounts

@@ -43,9 +43,17 @@
     <button class="big medium" data-level="medium">Medium</button>
     <button class="big hard" data-level="hard">Hard</button>
   </div>
-  <div class="deckbox"><h2>Your deck</h2><div id="deck"></div><p id="about">Tap a card to see what it does.</p></div>
+  <div class="deckbox"><h2>Your deck</h2><div id="deck" class="cards"></div><p id="about">Tap a card to see what it does.</p><button class="plain" id="edit">Change deck</button></div>
   <p class="how">Drag a card onto your half, or tap a card and then a spot. Each one costs elixir.</p>
   <button class="plain mute"></button>
+</section>
+
+<section id="decks" class="sheet" hidden>
+  <h2>Deck</h2>
+  <div class="deckbox"><h3>In your deck <small id="average"></small></h3><div id="chosen" class="cards"></div></div>
+  <p id="swap" aria-live="polite"></p>
+  <div class="deckbox"><h3>Not in your deck</h3><div id="spare" class="cards"></div></div>
+  <button class="big easy" id="done">Done</button>
 </section>
 
 <section id="paused" class="sheet dim" hidden>
