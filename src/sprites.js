@@ -6,7 +6,11 @@
   function load(name) {
     if (images[name]) return;
     const im = (images[name] = new Image());
-    im.onload = () => { im.ready = true; waiting.forEach((fn) => fn(name)); };
+    im.onload = () => {
+      const use = (pic) => { if (images[name] !== im) return pic.close && pic.close(); pic.ready = true; images[name] = pic; waiting.forEach((fn) => fn(name)); };
+      if (name.endsWith('-card') || !window.createImageBitmap) return use(im);
+      createImageBitmap(im).then(use, () => use(im)); // unpacked now, not at the first blow of a Battle
+    };
     im.src = 'sprites/' + name + '.webp';
   }
   for (const id of TW.pool) load(id + '-card');
@@ -19,7 +23,7 @@
       const ids = deck.concat('sidetower', 'kingtower', deck.includes('burrow') ? 'rabbit' : []);
       for (const id of ids) if (data[id]) keep.add(id + '-' + TEAMS[side]);
     });
-    if (!keepOld) for (const name in images) if (!name.endsWith('-card') && !keep.has(name)) delete images[name];
+    if (!keepOld) for (const name in images) if (!name.endsWith('-card') && !keep.has(name)) { if (images[name].close) images[name].close(); delete images[name]; }
     keep.forEach(load);
   }
 
@@ -38,6 +42,7 @@
     c.translate(x, y);
     c.scale(right ? k : -k, k * (o.breath || 1));
     c.drawImage(im, col * d.w, row * d.h, d.w, d.h, -d.footX, -d.footY, d.w, d.h);
+    if (o.flash) { c.globalCompositeOperation = 'lighter'; c.globalAlpha *= 0.45; c.drawImage(im, col * d.w, row * d.h, d.w, d.h, -d.footX, -d.footY, d.w, d.h); }
     c.restore();
     return true;
   }

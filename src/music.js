@@ -4,7 +4,7 @@
   const TW = (window.Thornwall = window.Thornwall || {});
   const KEY = 'thornwall-music-off', VOLUME = 0.36, RUSH = 0.9;
   const FROM = 0.15; // loop from a little way in, clear of the silence an MP3 adds at its start
-  const SCENES = { menu: { files: ['menu'], loop: (32 * 3 * 60) / 104 }, battle: { files: ['battle', 'battle-rush'], loop: (32 * 4 * 60) / 132 } };
+  const SCENES = { menu: { files: ['menu'], loop: (32 * 3 * 60) / 92 }, battle: { files: ['battle', 'battle-rush'], loop: (32 * 4 * 60) / 108 } };
   let off = false, want = null, playing = null, rushing = false, quiet = false, loading = null;
   try { off = localStorage.getItem(KEY) === '1'; } catch (e) {}
 

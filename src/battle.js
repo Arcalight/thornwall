@@ -103,7 +103,7 @@
         side, kind: c.type, card: c.id, level, x: clamp(x + Math.cos(a) * spread, 0.5, W - 0.5), y: clamp(y + Math.sin(a) * spread, 0.5, H - 0.5),
         r: c.r, hp: atLevel(c.hp, level), dmg: atLevel(c.dmg, level), hitTime: c.hitTime, range: c.range, sight: c.sight, speed: c.speed, mass: c.mass,
         air: c.air, hitsAir: c.hitsAir, buildingsOnly: c.buildingsOnly, shot: c.shot, splash: c.splash, slow: c.slow, around: c.around,
-        charge: c.charge, spawn: c.spawn, spawnIn: 1, life: c.life, deploy,
+        charge: c.charge, spawn: c.spawn, spawnIn: 1, life: c.life, deploy, first: i === 0,
       });
     }
   }
@@ -245,7 +245,7 @@
         const rush = charging(e);
         if (e.around) { burst(m, e, e.x, e.y, e.r + e.around); m.events.push({ type: 'spin', x: e.x, y: e.y, r: e.r + e.around }); }
         else hurt(m, foe, e.dmg * (rush ? 2 : 1));
-        m.events.push({ type: 'hit', x: foe.x, y: foe.y, heavy: e.dmg > 100 || rush });
+        m.events.push({ type: 'hit', by: e.card, on: foe.kind, x: foe.x, y: foe.y, heavy: e.dmg > 100 || rush });
       }
       e.run = 0;
       return;
@@ -319,7 +319,7 @@
       if (d <= s + 0.2) {
         p.done = true;
         if (p.splash) { burst(m, p, p.target.x, p.target.y, p.splash); m.events.push({ type: 'blast', kind: p.kind, x: p.target.x, y: p.target.y, r: p.splash }); }
-        else { hurt(m, p.target, p.dmg); m.events.push({ type: 'hit', x: p.target.x, y: p.target.y }); }
+        else { hurt(m, p.target, p.dmg); m.events.push({ type: 'hit', on: p.target.kind, shot: true, x: p.target.x, y: p.target.y }); }
       }
       else { p.x += ((p.target.x - p.x) / d) * s; p.y += ((p.target.y - p.y) / d) * s; }
     }
@@ -373,7 +373,8 @@
     m.events.push({ type: 'over', winner, reason });
   }
 
-  const timeLeft = (m) => Math.max(0, (m.phase === 'regulation' ? REGULATION : REGULATION + OVERTIME) - m.t);
+  const extra = (m) => m.phase === 'overtime' || m.reason === 'overtime' || m.reason === 'tiebreak' || m.t > REGULATION + 1; // in or after Overtime
+  const timeLeft = (m) => Math.max(0, (extra(m) ? REGULATION + OVERTIME : REGULATION) - m.t);
 
   /* Everything one side may fairly know, turned so that side always sits at the bottom. */
   function viewFor(m, side) {
@@ -387,5 +388,5 @@
     };
   }
 
-  TW.battle = { W, H, BANK_TOP, BANK_BOT, BRIDGES, BRIDGE_HALF, DT, ELIXIR_MAX, atLevel, charging, create, step, play, concede, canPlace, sideTowerUp, elixirRate, timeLeft, viewFor, rng };
+  TW.battle = { W, H, BANK_TOP, BANK_BOT, BRIDGES, BRIDGE_HALF, DT, ELIXIR_MAX, atLevel, charging, create, step, play, concede, canPlace, sideTowerUp, elixirRate, extra, timeLeft, viewFor, rng };
 })();

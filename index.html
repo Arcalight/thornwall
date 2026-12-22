@@ -32,7 +32,8 @@
     <button class="slot"><canvas></canvas><i></i><span></span></button>
     <button class="slot"><canvas></canvas><i></i><span></span></button>
   </div>
-  <div id="meter"><div id="track"><div id="fill"></div></div><b id="amount">5</b></div>
+  <div id="hint" hidden></div>
+  <div id="meter"><div id="track"><div id="fill"></div></div><b id="amount">5</b><small id="short"></small></div>
 </div>
 
 <section id="menu" class="sheet">
@@ -44,6 +45,7 @@
     <div class="climb"><s id="climb"></s></div>
     <p id="ahead"></p>
   </div>
+  <p id="unsaved" hidden>This browser is not saving your progress.</p>
   <button class="big medium" id="battle">Battle</button>
   <div class="deckbox"><h2>Your deck</h2><div id="deck" class="cards"></div><button class="plain" id="edit"></button></div>
   <div class="row"><button class="plain" id="train">Practice</button><button class="plain mute"></button><button class="plain tune"></button></div>
@@ -85,6 +87,8 @@
   <button class="big easy" id="again">Play again</button>
   <button class="plain" id="home">Menu</button>
 </section>
+
+<div id="upright">Turn your phone upright to play.</div>
 
 <script src="src/cards.js"></script>
 <script src="src/battle.js"></script>

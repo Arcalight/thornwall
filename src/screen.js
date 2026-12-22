@@ -5,7 +5,7 @@
   const canvas = document.getElementById('field'), c = canvas.getContext('2d');
   const backdrop = document.createElement('canvas');
   const v = { tx: 20, ty: 16, left: 0, top: 0, x: (t) => v.left + t * v.tx, y: (t) => v.top + t * v.ty };
-  let dpr = 1, fx = [], shake = 0, banner = null, clock = 0, frameTime = 0, arena = 'meadow';
+  let dpr = 1, later = [], fx = [], shake = 0, banner = null, clock = 0, frameTime = 0, arena = 'meadow';
 
   function layout() {
     dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -28,6 +28,11 @@
     if (e.type === 'hit') puff(e.x, e.y - 0.5, e.heavy ? 6 : 2, '#fff6cf', e.heavy ? 3 : 2, 0.13);
     else if (e.type === 'play' && TW.cards[e.card].type !== 'spell') puff(e.x, e.y, 9, '#e9dcb0', 2.6, 0.24);
     else if (e.type === 'death') {
+      if (e.kind === 'tower') {
+        fx.push({ kind: 'falling', x: e.x, y: e.y, side: e.side, tower: e.tower, lean: e.x < 9 ? -1 : 1, age: 0, life: 0.75 });
+        for (let k = 1; k < (e.tower === 'king' ? 5 : 3); k++) later.push({ in: k * 0.28, fn: () => { puff(e.x + (Math.random() - 0.5) * 2, e.y - Math.random() * 2, 20, k % 2 ? '#e9dcb0' : '#b8b3c6', 4, 0.42); puff(e.x, e.y - 0.6, 8, TEAM[e.side].main, 5, 0.26); shake = Math.max(shake, 0.25); } });
+        if (e.tower === 'side') say(e.side ? 'Tower destroyed!' : 'You lost a tower!');
+      }
       if (e.kind === 'troop') puff(e.x, e.y - 0.4, 7, '#ffffff', 2.2, 0.22);
       else { puff(e.x, e.y - 0.8, e.kind === 'tower' ? 40 : 16, '#b8b3c6', 5, 0.34); puff(e.x, e.y - 0.8, 14, TEAM[e.side].main, 5, 0.26); }
       if (e.kind === 'tower') { shake = 0.5; fx.push({ kind: 'rubble', x: e.x, y: e.y, age: 0, life: 1e9 }); }
@@ -42,18 +47,19 @@
     } else if (e.type === 'spellHit') {
       fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.radius, age: 0, life: 0.35 });
       for (let i = 0; i < 26; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * e.radius; fx.push({ kind: 'stuck', x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, age: 0, life: 0.7 + Math.random() * 0.4 }); }
-    } else if (e.type === 'over') banner = null;
+    } else if (e.type === 'over') say(e.winner === 0 ? 'Victory!' : e.winner === 1 ? 'Defeat' : 'Draw', '', 9);
     else if (e.type === 'double') say('Double Elixir!');
-    else if (e.type === 'overtime') say('Overtime! Next Tower wins');
-    else if (e.type === 'say') say(e.text);
+    else if (e.type === 'overtime') say('Overtime!', 'Next tower wins');
+    else if (e.type === 'quiet') banner = null;
+    else if (e.type === 'say') say(e.text, e.small);
   }
-  const say = (text) => { banner = { text, age: 0 }; };
-  function reset(where) { arena = where || arena; fx = []; shake = 0; banner = null; }
+  const say = (text, small = '', life = 2.2) => { banner = { text, small, life: /^\d$/.test(text) ? 0.95 : life, age: 0 }; };
+  function reset(where) { arena = where || arena; fx = []; later = []; shake = 0; banner = null; }
 
   const shadow = (x, y, r, a) => { c.fillStyle = 'rgba(30,50,25,' + (a || 0.28) + ')'; c.beginPath(); c.ellipse(v.x(x), v.y(y), r * v.tx, r * v.tx * 0.55, 0, 0, 7); c.fill(); };
 
   function bar(x, y, w, frac, side, label) {
-    const h = label ? 7 : 5;
+    const h = label ? 7 : w < v.tx * 0.9 ? 3 : 5;
     c.fillStyle = INK; c.beginPath(); c.roundRect(x - w / 2 - 1.5, y - 1.5, w + 3, h + 3, 3); c.fill();
     c.fillStyle = TEAM[side].main; c.beginPath(); c.roundRect(x - w / 2, y, Math.max(1, w * frac), h, 2); c.fill();
     if (!label) return;
@@ -63,31 +69,28 @@
 
   function thing(e, k, m) {
     const x = e.px + (e.x - e.px) * k, y = e.py + (e.y - e.py) * k, sx = v.x(x), sy = v.y(y);
-    const flash = m.t - e.hurt < 0.09;
+    const flash = m.phase !== 'over' && m.t - e.hurt < 0.09;
     if (e.kind === 'tower') {
       shadow(x, y + 0.3, e.r * 1.1);
-      if (flash) c.filter = 'brightness(1.35)';
-      if (!rendered(e, e.tower + 'tower', sx, sy, m, e.tower === 'king' ? 0.92 : 1)) TW.art.tower(c, e, sx, sy + v.ty * 0.5, v.tx, clock);
-      c.filter = 'none';
+      if (!rendered(e, e.tower + 'tower', sx, sy, m, e.tower === 'king' ? 0.92 : 1, flash)) TW.art.tower(c, e, sx, sy + v.ty * 0.5, v.tx, clock);
       return;
     }
     const lift = e.air ? 1.5 + Math.sin(clock * 5 + e.id) * 0.12 : 0, landing = e.deploy > 0 ? e.deploy : 0;
     shadow(x, y, e.r * 1.1, e.air ? 0.18 : 0.28);
     if (e.kind === 'troop' && !e.air) { c.strokeStyle = TEAM[e.side].main; c.lineWidth = 2; c.globalAlpha = 0.8; c.beginPath(); c.ellipse(sx, sy, e.r * v.tx * 1.05, e.r * v.tx * 0.55, 0, 0, 7); c.stroke(); c.globalAlpha = 1; }
     if (landing) {
-      c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(sx, sy - v.tx * 2.3, 6, -Math.PI / 2, -Math.PI / 2 + (1 - landing) * Math.PI * 2); c.stroke();
+      if (e.first) { c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(sx, sy - v.tx * 2.3, 6, -Math.PI / 2, -Math.PI / 2 + (1 - landing) * Math.PI * 2); c.stroke(); } // one ring a Card
       c.globalAlpha = 0.65;
     }
     const drop = Math.max(0, landing - 0.8) * 10;
-    if (flash) c.filter = 'brightness(1.5)';
-    if (!rendered(e, e.card, sx, sy - (lift + drop) * v.tx, m)) TW.art.figure(c, e.card, sx, sy - (lift + drop) * v.tx, v.tx, { side: e.side, face: e.face, time: clock + e.id, step: e.moving ? clock * 9 * Math.max(0.8, e.speed) + e.id : 0, swing: Math.max(0, 1 - (m.t - e.struck) / 0.3) });
-    c.filter = 'none'; c.globalAlpha = 1;
+    if (!rendered(e, e.card, sx, sy - (lift + drop) * v.tx, m, 1, flash)) TW.art.figure(c, e.card, sx, sy - (lift + drop) * v.tx, v.tx, { side: e.side, face: e.face, time: clock + e.id, step: e.moving ? clock * 9 * Math.max(0.8, e.speed) + e.id : 0, swing: Math.max(0, 1 - (m.t - e.struck) / 0.3) });
+    c.globalAlpha = 1;
     if (e.kind === 'troop' && e.slowUntil > m.t) { c.strokeStyle = '#c9f4ff'; c.lineWidth = 2.5; c.setLineDash([4, 4]); c.beginPath(); c.ellipse(sx, sy, e.r * v.tx * 1.35, e.r * v.tx * 0.75, 0, 0, 7); c.stroke(); c.setLineDash([]); }
     if (TW.battle.charging(e)) { c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; for (const d of [-0.4, 0, 0.4]) { c.beginPath(); c.moveTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 0.7); c.lineTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 1.6); c.stroke(); } }
   }
 
   const looks = new WeakMap(); // the way each fighter is seen to face, turning smoothly after its real heading
-  function rendered(e, id, x, y, m, size = 1) {
+  function rendered(e, id, x, y, m, size = 1, flash = false) {
     const d = TW.sprites.data[id];
     if (!d) return false;
     let look = looks.get(e);
@@ -101,7 +104,7 @@
     else if (d.loop) walk = strike ? undefined : clock * d.loop + e.id * 0.37;
     else if (e.moving && since > 0.3) walk = (clock * e.speed) / d.stride + e.id * 0.37;
     const still = walk === undefined && e.kind === 'troop';
-    if (!TW.sprites.draw(c, id, x, y, v.tx * size, { side: e.side, look, walk, strike, breath: still ? 1 + Math.sin(clock * 2.6 + e.id) * 0.012 : 1 })) return false;
+    if (!TW.sprites.draw(c, id, x, y, v.tx * size, { side: e.side, look, walk, strike, flash, breath: still ? 1 + Math.sin(clock * 2.6 + e.id) * 0.012 : 1 })) return false;
     if (e.asleep) {
       const k = (clock * 0.6) % 1;
       c.fillStyle = '#fff'; c.font = '800 ' + v.tx * 0.6 + 'px ui-rounded, system-ui'; c.globalAlpha = 1 - k; c.fillText('z', x + (0.7 + k * 0.3) * v.tx, y - (3 + k * 0.7) * v.tx); c.globalAlpha = 1;
@@ -124,31 +127,42 @@
       const left = 1 - f.age / f.life;
       if (left <= 0) continue;
       const x = v.x(f.x), y = v.y(f.y);
+      if (f.kind === 'falling') {
+        const q = f.age / f.life;
+        c.save(); c.beginPath(); c.rect(x - v.tx * 5, y - v.tx * 7, v.tx * 10, v.tx * 7.5); c.clip(); c.globalAlpha = Math.min(1, left * 2.5);
+        c.translate(x + Math.sin(f.age * 60) * 2, y + q * q * v.tx * 2.6); c.rotate(f.lean * q * q * 0.3);
+        TW.sprites.draw(c, f.tower + 'tower', 0, 0, v.tx * (f.tower === 'king' ? 0.92 : 1), { side: f.side, flash: f.age < 0.12 }); c.restore(); c.globalAlpha = 1;
+        continue;
+      }
       if (f.kind === 'bit') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 9 * dt; c.globalAlpha = Math.min(1, left * 2); c.fillStyle = f.color; c.beginPath(); c.arc(x, y, f.size * v.tx * (0.5 + left / 2), 0, 7); c.fill(); }
       else if (f.kind === 'ring') { c.globalAlpha = left; c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.ellipse(x, y, f.r * v.tx * (1.1 - left * 0.3), f.r * v.ty * (1.1 - left * 0.3), 0, 0, 7); c.stroke(); }
       else if (f.kind === 'stuck') { c.globalAlpha = Math.min(1, left * 2); c.strokeStyle = '#7a4a22'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 3, y - v.tx * 0.6); c.stroke(); }
-      else { const t = v.tx; for (const [a, b, r] of [[-0.8, 0, 0.5], [0.1, -0.3, 0.6], [0.8, 0.15, 0.45], [-0.2, 0.4, 0.42]]) { c.fillStyle = '#a39fb5'; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.roundRect(x + (a - r / 2) * t, y + (b - r / 2) * t, r * t, r * 0.8 * t, 4); c.fill(); c.stroke(); } }
+      else { const t = v.tx; for (const [a, b, r] of [[-1.1, 0, 0.8], [0.1, -0.45, 1], [1.05, 0.1, 0.75], [-0.35, 0.35, 0.7], [0.55, 0.5, 0.55], [-0.6, -0.4, 0.5]]) { c.fillStyle = '#a39fb5'; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.roundRect(x + (a - r / 2) * t, y + (b - r / 2) * t, r * t, r * 0.8 * t, 4); c.fill(); c.stroke(); } }
       c.globalAlpha = 1;
     }
     if (!onGround) fx = fx.filter((f) => f.age < f.life);
   }
 
-  function preview(m, g) {
+  function forbidden(m, g) {
     const card = TW.cards[g.card];
     if (card.type !== 'spell') { // shade where this Card cannot go
       c.fillStyle = 'rgba(210,40,60,.26)';
       for (const lane of [0, 1]) { const front = TW.battle.sideTowerUp(m, 1, lane ? 14 : 3) ? BANK_BOT : 11; c.fillRect(v.x(lane * 9), v.y(0), v.tx * 9, v.y(front) - v.y(0)); }
     }
-    if (g.x === undefined) return;
-    const x = v.x(g.x), y = v.y(g.y);
+  }
+  function preview(m, g) {
+    if (g.x === undefined || g.x === null) return;
+    const card = TW.cards[g.card], x = v.x(g.x), y = v.y(g.y), poor = m.sides[0].elixir < card.cost;
     c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.fillStyle = 'rgba(255,255,255,.22)';
     const r = card.radius || (card.shot && !card.buildingsOnly ? card.range + card.r : 0.9);
     c.beginPath(); c.ellipse(x, y, r * v.tx, r * v.ty, 0, 0, 7); c.fill(); c.stroke();
-    if (card.type !== 'spell') { c.globalAlpha = 0.75; if (!TW.sprites.draw(c, g.card, x, y - (card.air ? v.tx * 1.5 : 0), v.tx, { side: 0, look: -Math.PI / 2 })) TW.art.figure(c, g.card, x, y - (card.air ? v.tx : 0), v.tx * 1.1, { side: 0, time: clock }); c.globalAlpha = 1; }
+    if (card.type !== 'spell') { c.globalAlpha = poor ? 0.35 : 0.75; if (!TW.sprites.draw(c, g.card, x, y - (card.air ? v.tx * 1.5 : 0), v.tx, { side: 0, look: -Math.PI / 2 })) TW.art.figure(c, g.card, x, y - (card.air ? v.tx : 0), v.tx * 1.1, { side: 0, time: clock }); c.globalAlpha = 1; }
   }
 
   function draw(m, k, dt, ghost) {
     clock += dt; frameTime = dt;
+    for (const l of later) l.in -= dt;
+    later.filter((l) => l.in <= 0).forEach((l) => l.fn()); later = later.filter((l) => l.in > 0);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(backdrop, 0, 0);
     shake = Math.max(0, shake - dt);
@@ -158,7 +172,7 @@
     for (let i = 0; i < 10; i++) { const x = ((i * 1.9 + clock * 0.5) % 17) + 0.2, y = 15.45 + ((i * 7) % 5) * 0.27; if (TW.battle.BRIDGES.some((b) => Math.abs(x + 0.35 - b) < 1.9)) continue; c.beginPath(); c.moveTo(v.x(x), v.y(y)); c.lineTo(v.x(x + 0.7), v.y(y)); c.stroke(); }
     effects(dt, true);
     m.patches.forEach(patch);
-    if (ghost) preview(m, ghost);
+    if (ghost) forbidden(m, ghost);
     for (const p of m.spells) {
       const x = v.x(p.x), y = v.y(p.y), q = 1 - p.left / p.total;
       c.strokeStyle = TEAM[p.side].main; c.lineWidth = 2.5; c.fillStyle = TEAM[p.side].main + '30'; c.beginPath(); c.ellipse(x, y, p.radius * v.tx, p.radius * v.ty, 0, 0, 7); c.fill(); c.stroke();
@@ -178,12 +192,17 @@
     for (const e of m.entities) {
       const x = v.x(e.px + (e.x - e.px) * k), y = v.y(e.py + (e.y - e.py) * k);
       if (e.kind === 'tower') { if (e.tower === 'side' || !e.asleep) bar(x, e.side && e.tower === 'side' ? Math.max(4, y - v.tx * 3.75) : y + v.ty * (e.tower === 'king' ? 1.5 : 1.15), v.tx * 2.5, e.hp / e.maxHp, e.side, String(Math.ceil(e.hp))); }
-      else if (e.hp < e.maxHp && e.deploy <= 0) bar(x, y - v.tx * (e.card === 'bear' ? 2.6 : e.card === 'boar' || e.card === 'wizard' ? 2.4 : e.card === 'burrow' ? 1.75 : e.card === 'owl' ? 3.4 : e.kind === 'building' ? 3 : e.air ? 2.7 : e.r < 0.4 ? 1.2 : 2), v.tx * (e.r > 0.7 ? 1.6 : 1), e.hp / e.maxHp, e.side);
+      else if (e.hp < e.maxHp && e.deploy <= 0 && (e.kind === 'building' || m.t - e.hurt < 2 || e.hp < e.maxHp / 2)) bar(x, y - v.tx * (e.card === 'bear' ? 2.6 : e.card === 'boar' || e.card === 'wizard' ? 2.4 : e.card === 'burrow' ? 1.75 : e.card === 'owl' ? 3.4 : e.kind === 'building' ? 3 : e.air ? 2.7 : e.r < 0.4 ? 1.2 : 2), v.tx * (e.r > 0.7 ? 1.6 : e.r < 0.42 ? 0.8 : 1), e.hp / e.maxHp, e.side);
     }
-    if (banner && (banner.age += dt) < 2.2) {
-      const q = Math.min(1, banner.age * 5, (2.2 - banner.age) * 4), size = Math.min(34, innerWidth / 13);
+    if (ghost) preview(m, ghost);
+    if (banner && (banner.age += dt) < banner.life) {
+      const q = Math.min(1, banner.age * 5, (banner.life - banner.age) * 4), big = banner.life === 0.95 ? 2.4 : 1;
+      c.font = '900 100px ui-rounded, system-ui';
+      const size = Math.min(38 * big, ((innerWidth - 40) / c.measureText(banner.text).width) * 100);
       c.globalAlpha = q; c.font = '900 ' + size + 'px ui-rounded, system-ui'; c.textAlign = 'center'; c.lineJoin = 'round';
-      c.lineWidth = 8; c.strokeStyle = INK; c.strokeText(banner.text, innerWidth / 2, v.y(13.4)); c.fillStyle = '#ffe27a'; c.fillText(banner.text, innerWidth / 2, v.y(13.4)); c.globalAlpha = 1;
+      c.lineWidth = 8; c.strokeStyle = INK; c.strokeText(banner.text, innerWidth / 2, v.y(13.4)); c.fillStyle = '#ffe27a'; c.fillText(banner.text, innerWidth / 2, v.y(13.4));
+      if (banner.small) { c.font = '900 ' + size * 0.6 + 'px ui-rounded, system-ui'; c.lineWidth = 6; c.strokeText(banner.small, innerWidth / 2, v.y(13.4) + size * 0.85); c.fillStyle = '#fff'; c.fillText(banner.small, innerWidth / 2, v.y(13.4) + size * 0.85); }
+      c.globalAlpha = 1;
     }
   }
 

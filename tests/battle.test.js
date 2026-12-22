@@ -64,6 +64,10 @@
     let m = B.create({ seed: 9 }); kill(m, 1, 3.5); m.t = 179.9; run(m, 0.5); eq(m.winner, 0); eq(m.reason, 'towers');
     m = B.create({ seed: 9 }); m.t = 179.9; run(m, 0.5); eq(m.phase, 'overtime'); kill(m, 0, 14.5); eq(m.winner, 1); eq(m.reason, 'overtime');
   });
+  test('the clock keeps its time when a battle ends', () => {
+    const m = B.create({ seed: 9 }); run(m, 3); kill(m, 1, 9); eq(m.phase, 'over'); near(B.timeLeft(m), 177, 0.2);
+    const n = B.create({ seed: 9 }); n.t = 179.9; run(n, 5); kill(n, 1, 3.5); eq(n.phase, 'over'); near(B.timeLeft(n), 115, 0.3);
+  });
   test('after overtime the weakest tower loses; equal is a draw', () => {
     let m = B.create({ seed: 9 }); m.t = 180; run(m, 0.1); tower(m, 0, 3.5).hp = 900; m.t = 299.9; run(m, 0.5); eq(m.winner, 1); eq(m.reason, 'tiebreak');
     m = B.create({ seed: 9 }); m.t = 180; run(m, 0.1); m.t = 299.9; run(m, 0.5); eq(m.phase, 'over'); eq(m.winner, null);

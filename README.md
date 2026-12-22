@@ -9,18 +9,21 @@ The owner tries each stage on their phone before the next one starts.
 1. **Playable battle with stand-in art** (done): Practice at three difficulties
 2. All 16 Cards with stand-in art, and a Deck picker (done)
 3. One trial Blender character, the Bear (done)
-4. Final art for all 16 Cards and the Towers, plus music (`music/compose.py` holds the notes and renders the loops) (done)
+4. Final art for all 16 Cards and the Towers, plus music (`music/compose.py` holds the notes, `sounds/make.py` the effects) (done)
 5. **Trophies, 4 Arenas, instant Chests, gold, Card Levels, unlocks** (current)
 
 ## The 16 Cards
 - Starting 8: Knight, Archers, Bear, Sparrows, Hedgehogs, Fox, Arrow Rain, Watchtower
 - Unlockable 8: Wizard (splash), Boar Rider (charges Towers), Owl Mage (flying, slows), Badger (hits all around it), Catapult (long-range siege), Fireball, Bramble Patch (slows and hurts), Rabbit Burrow (keeps sending out rabbits)
 
+## Sound
+All music and effects are composed and mixed here. The instruments are recordings from the MuseScore General SoundFont (MIT licence, S. Christian Collins and others; parts by Frank Wen, Michael Cowgill, and CC0 samples by Versilian Studios), played by FluidSynth when the files are made.
+
 ## Progression
 The numbers are in `src/progress.js`.
 - A win gives 30 Trophies and a Chest that opens at once: gold, copies of Cards, and a new Card while the Arena still has one to unlock
-- A loss costs 10 Trophies but gives a little gold, and never drops the Player out of an Arena
-- The Opponent's skill, Card Levels and Cards follow the Player's Trophies. It eases off after losses in a row. It never cheats
+- A loss costs 10 Trophies (more in the last two Arenas) but gives a little gold, and never drops the Player out of an Arena
+- The Opponent's skill, Card Levels and Cards follow the Player's Trophies. Its Cards are never far above the Player's own Levels, and it eases off after losses in a row. It never cheats
 - Each Card Level adds 7% health and damage, up to Level 8. Towers are as strong as the average Card in their Deck
 - Practice has every Card open at Level 1, with its own Deck, and earns nothing
 - Progress is saved on each phone (`thornwall-progress`); no accounts

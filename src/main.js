@@ -1,18 +1,27 @@
 /* The Hand, touch controls and the Battle loop. */
 (function () {
   const TW = window.Thornwall, B = TW.battle, S = TW.screen, M = TW.menus, $ = (id) => document.getElementById(id);
-  let match = null, foe = null, battle = null, earned = null, running = false, last = 0, spare = 0;
+  let match = null, foe = null, battle = null, earned = null, running = false, last = 0, spare = 0, played = false;
   let held = null; // { index, card, x, y, dragging, startX, startY } the Card picked up from the Hand
 
   /* ---- starting and leaving ---- */
-  const again = () => start(battle.trophies ? M.trophyBattle() : M.practiceBattle(battle.level));
+  const again = () => start(!battle || battle.trophies ? M.trophyBattle() : M.practiceBattle(battle.level));
   const leave = () => { match = null; running = false; M.show('menu'); TW.music.scene('menu'); };
   $('battle').onclick = () => start(M.trophyBattle());
   document.querySelectorAll('[data-level]').forEach((b) => (b.onclick = () => start(M.practiceBattle(b.dataset.level))));
   TW.sprites.onLoad((name) => { if (name.endsWith('-card')) shown.length = 0; });
   $('again').onclick = again;
   $('home').onclick = leave;
-  $('quit').onclick = () => { if (battle.trophies && match.phase !== 'over') { B.concede(match, 0); running = true; last = 0; tick(); finish(match); } else if (!battle.trophies) leave(); else finish(match); };
+  let sure = 0; // giving up takes two taps
+  $('quit').onclick = () => {
+    if (battle.trophies && match.phase !== 'over' && Date.now() > sure) {
+      sure = Date.now() + 3000; $('quit').textContent = 'Tap again to give up: −' + TW.progress.loss(TW.progress.state) + ' trophies';
+      setTimeout(() => { if (Date.now() >= sure) labelQuit(); }, 3050);
+      return;
+    }
+    if (battle.trophies && match.phase !== 'over') { B.concede(match, 0); running = true; last = 0; tick(); finish(match); } else if (!battle.trophies) leave(); else finish(match);
+  };
+  const labelQuit = () => { $('quit').textContent = battle.trophies ? 'Give up' : 'Quit battle'; };
   $('pause').onclick = pause;
   $('resume').onclick = () => { M.show(null); running = true; last = 0; TW.music.hush(false); };
   const paintMute = () => document.querySelectorAll('.mute').forEach((b) => { b.textContent = TW.sound.muted ? 'Sound: off' : 'Sound: on'; });
@@ -23,7 +32,7 @@
   addEventListener('pointerdown', TW.sound.wake, true);
   addEventListener('pointerup', TW.sound.wake, true);
 
-  function pause() { if (!running) return; running = false; drop(); $('quit').textContent = battle.trophies ? 'Give up (counts as a loss)' : 'Quit battle'; M.show('paused'); TW.music.hush(true); }
+  function pause() { if (!running) return; running = false; drop(); sure = 0; labelQuit(); M.show('paused'); TW.music.hush(true); }
   document.addEventListener('visibilitychange', () => { const ctx = TW.sound.context; if (document.hidden) { pause(); if (ctx) ctx.suspend(); } else if (ctx) TW.sound.wake(); });
 
   /* `chosen`: { trophies, skill or level, decks, levels, arena } */
@@ -31,10 +40,20 @@
     battle = chosen; earned = null;
     match = B.create({ seed: (Math.random() * 1e9) | 0, decks: battle.decks, levels: battle.levels });
     foe = TW.opponent.create({ level: battle.level, skill: battle.skill, seed: (Math.random() * 1e9) | 0 });
-    held = null; spare = 0; last = 0; shown.length = 0;
+    held = null; spare = 0; last = 0; shown.length = 0; played = false;
     S.reset(battle.arena); M.show(null); S.layout(); running = true;
-    if (battle.trophies) S.react({ type: 'say', text: 'Opponent: level ' + Math.round(match.sides[1].towerLevel) });
+    guide = battle.trophies && TW.progress.state.battles === 0 ? 0 : 9; paintGuide();
+    if (battle.trophies && guide === 9) S.react({ type: 'say', text: 'Opponent: level ' + Math.round(match.sides[1].towerLevel) });
     TW.sound.play('horn'); TW.music.scene('battle');
+  }
+
+  /* ---- the first Battle ever explains itself, a line at a time ---- */
+  const GUIDE = ['Drag a card onto your half of the field.', 'Cards cost elixir. It refills by itself.', 'Destroy more towers than your rival before time runs out!'];
+  let guide = 9, guideUntil = 0;
+  const paintGuide = () => { $('hint').hidden = guide >= GUIDE.length; $('hint').textContent = GUIDE[guide] || ''; $('hint').classList.toggle('point', guide === 0); };
+  function guideOn() {
+    if (guide >= GUIDE.length) return;
+    if (guide ? match.t > guideUntil : played) { guide++; guideUntil = match.t + 6; paintGuide(); }
   }
 
   /* ---- the Hand ---- */
@@ -59,10 +78,13 @@
     $('meter').classList.toggle('double', B.elixirRate(match) > 1);
     const left = Math.ceil(B.timeLeft(match)), text = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
     if ($('time').textContent !== text) $('time').textContent = text;
-    $('phase').textContent = match.phase === 'overtime' ? 'Overtime' : 'Time left';
-    $('clock').classList.toggle('late', match.phase === 'overtime' || left <= 10);
-    $('mine').textContent = match.sides[0].towersTaken;
-    $('theirs').textContent = match.sides[1].towersTaken;
+    $('phase').textContent = B.extra(match) ? 'Overtime' : 'Time left';
+    $('clock').classList.toggle('late', B.extra(match) || left <= 10);
+    for (const [id, side] of [['mine', 0], ['theirs', 1]]) {
+      const n = String(match.sides[side].towersTaken), at = $(id);
+      if (at.textContent === n) continue;
+      at.textContent = n; at.classList.remove('pop'); void at.offsetWidth; if (n !== '0') at.classList.add('pop');
+    }
   }
 
   /* ---- touch: drag a Card onto the Battlefield, or tap it and then tap a spot ---- */
@@ -86,8 +108,9 @@
   }
   function commit() {
     if (!held || held.x === undefined || held.x === null) return drop();
-    const r = B.play(match, 0, held.index, held.x, held.y);
-    if (!r.ok) { TW.sound.play('deny'); if (r.why === 'elixir') { $('meter').classList.remove('short'); void $('meter').offsetWidth; $('meter').classList.add('short'); } }
+    const cost = TW.cards[held.card].cost, r = B.play(match, 0, held.index, held.x, held.y);
+    if (r.ok) played = true;
+    else { TW.sound.play('deny'); if (r.why === 'elixir') { $('short').textContent = 'Need ' + Math.ceil(cost - match.sides[0].elixir) + ' more elixir'; $('meter').classList.remove('short'); void $('meter').offsetWidth; $('meter').classList.add('short'); if (!held.dragging) { held.x = held.y = undefined; return; } } } // a tapped Card stays picked up
     drop();
   }
   const overHand = (e) => e.clientY > $('panel').getBoundingClientRect().top;
@@ -120,30 +143,41 @@
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 
   /* ---- loop ---- */
-  const SOUNDS = { play: 'play', shoot: 'shoot', grow: 'rain', double: 'horn', overtime: 'horn', wake: 'horn' };
+  const SOUNDS = { grow: 'grow', double: 'alarm', overtime: 'alarm', wake: 'horn', spin: 'spin' };
+  const SHOTS = { arrow: 'arrow', bolt: 'bolt', spark: 'spark', frost: 'frost', rock: 'sling' }, BLASTS = { spark: 'burst', frost: 'frost', rock: 'rock' };
+  const BLOWS = { knight: 'blade', fox: 'blade', badger: 'blade', boar: 'blade', sparrows: 'peck' }; // anyone else uses claws or fists
   function hear(e) {
-    if (e.type === 'hit') TW.sound.play(e.heavy ? 'heavy' : 'hit');
-    else if (e.type === 'blast') TW.sound.play(e.kind === 'frost' ? 'hit' : 'heavy');
-    else if (e.type === 'death') TW.sound.play(e.kind === 'troop' ? 'death' : 'crash');
+    if (e.type === 'hit') TW.sound.play(e.heavy ? 'heavy' : e.on !== 'troop' ? 'stone' : e.shot ? 'peck' : BLOWS[e.by] || 'claw');
+    else if (e.type === 'blast') TW.sound.play(BLASTS[e.kind] || 'burst');
+    else if (e.type === 'shoot') TW.sound.play(SHOTS[e.kind] || 'arrow');
+    else if (e.type === 'play') TW.sound.play(TW.cards[e.card].type);
+    else if (e.type === 'death') { TW.sound.play(e.kind === 'troop' ? 'fall' : e.kind === 'tower' ? 'tower' : 'splinter'); if (e.kind === 'tower' && e.side === 1 && match.phase !== 'over') setTimeout(() => TW.sound.play('cheer'), 700); }
     else if (e.type === 'over') TW.sound.play(e.winner === 0 ? 'win' : 'lose');
-    else if (e.type === 'spellHit') TW.sound.play(e.card === 'fireball' ? 'crash' : 'rain');
+    else if (e.type === 'spellHit') TW.sound.play(e.card === 'fireball' ? 'fireball' : 'rain');
     else if (SOUNDS[e.type]) TW.sound.play(SOUNDS[e.type]);
   }
   function tick() {
-    const p = foe.think(B.viewFor(match, 1));
+    const p = guide === 0 && match.t < 8 ? null : foe.think(B.viewFor(match, 1)); // a newcomer gets a moment to find their feet
     if (p) B.play(match, 1, p.hand, p.x, p.y);
+    const before = Math.ceil(B.timeLeft(match));
     B.step(match);
-    for (const e of match.events) { S.react(e); hear(e); if (e.type === 'over') { if (battle.trophies) earned = M.settle(match.winner, match.sides[0].towersTaken); TW.music.scene(null); setTimeout(finish, 1500, match); } }
+    const left = Math.ceil(B.timeLeft(match));
+    if (left < before && match.phase !== 'over') {
+      if (left <= 5 && left > 0) { S.react({ type: 'say', text: String(left), small: '' }); TW.sound.play('tap'); }
+      else if (left === 20 && match.phase === 'overtime') S.react({ type: 'say', text: 'Weakest tower loses', small: '20 seconds left' });
+    }
+    guideOn();
+    for (const e of match.events) { S.react(e); hear(e); if (e.type === 'over') { if (battle.trophies) earned = M.settle(match.winner, match.sides[0].towersTaken); TW.music.scene(null); guide = 9; paintGuide(); setTimeout(finish, e.reason === 'king' ? 2400 : 1900, match); } }
     match.events.length = 0;
   }
   function finish(ended) {
     if (match !== ended || !$('result').hidden) return;
-    running = false; drop();
+    running = false; drop(); S.react({ type: 'quiet' });
     const mine = match.sides[0].towersTaken, theirs = match.sides[1].towersTaken;
     $('verdict').textContent = match.winner === 0 ? 'Victory!' : match.winner === 1 ? 'Defeat' : 'Draw';
     $('result').dataset.won = match.winner === 0 ? 'yes' : 'no';
     const won = match.winner === 0;
-    $('detail').textContent = match.winner === null ? 'Every weakest Tower was level.' : {
+    $('detail').textContent = match.winner === null ? 'Your weakest towers had equal health.' : {
       quit: 'You gave up.',
       king: won ? 'You toppled their King Tower.' : 'Your King Tower fell.',
       towers: 'Towers destroyed: ' + mine + ' to ' + theirs + '.',
@@ -163,9 +197,14 @@
     paintHand();
     TW.music.rush(B.elixirRate(match) > 1 && match.phase !== 'over');
   }
-  addEventListener('resize', S.layout);
-  S.layout(); M.show('menu');
+  addEventListener('resize', () => { S.layout(); if (innerWidth > innerHeight && innerHeight < 420) pause(); });
+  S.layout(); if (!M.resume()) M.show('menu');
   requestAnimationFrame(frame);
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const old = navigator.serviceWorker.controller; // the saved copy is used first, so a new version has to be picked up
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+    let once = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { const go = () => { if (once) return; if (match || !$('decks').hidden) return setTimeout(go, 3000); once = true; location.reload(); }; if (old) go(); });
+  }
   TW.debug = { get match() { return match; }, practice: (level) => start(M.practiceBattle(level)), skip(s) { for (let i = 0; i < s / B.DT && match.phase !== 'over'; i++) tick(); } };
 })();

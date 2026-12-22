@@ -26,6 +26,14 @@
     const s = P.fresh(); for (const id of TW.pool) s.cards[id] = { level: P.MAX, copies: 0 };
     const out = P.chest(s, Math.random); eq(out.copies.length, 0); eq(out.gold > 100, true);
   });
+  test('the opponent is never far above the level of your own deck', () => {
+    const s = P.fresh(), r = B.rng(8); s.trophies = s.best = 1200;
+    for (let i = 0; i < 20; i++) eq(Object.values(P.rival(s, r).levels).every((l) => l <= 2), true);
+  });
+  test('an unopened chest and new cards are remembered', () => {
+    const s = P.fresh(); win(s, B.rng(2)); const t = P.repair(JSON.parse(JSON.stringify(s)));
+    eq(t.fresh.join(), 'wizard'); eq(t.unopened.chest.unlocked, 'wizard'); eq(P.repair({ unopened: { chest: { copies: [{ id: 'dragon' }] } } }).unopened, null);
+  });
   test('damaged or missing saves still load', () => {
     for (const raw of [null, 5, 'x', [], {}, { trophies: 'NaN', cards: 7, deck: [1] }, { trophies: -4, cards: { bear: { level: 99 }, dragon: {} }, deck: ['bear', 'bear'] }]) {
       const s = P.repair(raw); eq(s.deck.length, 8); eq(s.trophies, 0); eq(s.deck.every((id) => s.cards[id].level >= 1 && s.cards[id].level <= P.MAX), true); eq('dragon' in s.cards, false);
@@ -33,7 +41,7 @@
     const s = P.fresh(); win(s); eq(JSON.stringify(P.repair(JSON.parse(JSON.stringify(s)))), JSON.stringify(s));
   });
   test('the opponent grows with trophies and only uses cards of the arenas so far', () => {
-    const s = P.fresh(), r = B.rng(5), at = (t) => { s.trophies = s.best = t; return P.rival(s, r); };
+    const s = P.fresh(), r = B.rng(5), at = (t) => { s.trophies = s.best = t; for (const id of s.deck) s.cards[id].level = t > 1000 ? P.MAX : 1; return P.rival(s, r); };
     const a = at(0), z = at(5000), mean = (o) => Object.values(o.levels).reduce((n, l) => n + l, 0) / 8;
     eq(a.skill, 0); eq(mean(a), 1); eq(z.skill, 2); eq(mean(z), P.MAX);
     for (let i = 0; i < 30; i++) eq(at(100).deck.every((id) => P.arenaOf(id) <= 0), true);

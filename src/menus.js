@@ -37,7 +37,8 @@
     b.append(face(id, 150));
     if (!o.locked) b.append(el('i', '', card.cost));
     if (o.level) b.append(el('span', '', 'Level ' + owned.level));
-    if ((o.level || o.ready) && P.canUpgrade(me, id)) b.append(el('u', '', '▲'));
+    if (o.level && me.fresh.includes(id)) b.append(el('em', '', 'New'));
+    else if ((o.level || o.ready) && P.canUpgrade(me, id)) b.append(el('u', '', '▲'));
     if (o.note) b.append(el('span', '', o.note));
     b.setAttribute('aria-label', card.name + ', costs ' + card.cost + (o.level ? ', level ' + owned.level : '') + (o.note ? ', ' + o.note : '') + '. ' + card.blurb);
     if (o.onclick) b.onclick = () => { TW.sound.play('tap'); o.onclick(id); };
@@ -59,9 +60,10 @@
     $('climb').style.width = (next ? Math.max(0, (me.trophies - here.from) / (next.from - here.from)) * 100 : 100) + '%';
     $('ahead').textContent = next ? next.from - me.trophies + ' trophies to ' + next.name : 'You reached the last arena. Best: ' + me.best;
     $('deck').replaceChildren(...me.deck.map((id) => mini(id, { ready: true, onclick: () => { mode = 'trophies'; picked = id; show('decks'); $('decks').scrollTop = 0; } })));
-    const n = upgradable().length;
-    $('edit').textContent = n ? 'Cards: ' + plural(n, 'upgrade') + ' ready' : 'Cards';
-    $('edit').classList.toggle('ready', n > 0);
+    const n = upgradable().length, f = me.fresh.length;
+    $('edit').textContent = f ? 'Cards: ' + plural(f, 'new card') : n ? 'Cards: ' + plural(n, 'upgrade') + ' ready' : 'Cards';
+    $('edit').classList.toggle('ready', n + f > 0);
+    $('unsaved').hidden = P.saving;
   }
   function paintPractice() { TW.sprites.prepare([practiceDeck, sparring]); $('spar').replaceChildren(...practiceDeck.map((id) => mini(id, {}))); }
 
@@ -93,9 +95,11 @@
       return;
     }
     moving = false;
-    picked = picked === id ? null : id;
+    picked = id;
+    seen(id);
     paintCards();
   }
+  const seen = (id) => { if (mode === 'trophies' && me.fresh.includes(id)) P.change((s) => { s.fresh = s.fresh.filter((x) => x !== id); }); };
   const change = (now, then) => (then && then !== now ? now + ' → ' + then : '' + now);
   function paintDetail() {
     const box = $('about');
@@ -112,14 +116,14 @@
     if (mode === 'trophies' && !own) return box.append(el('p', 'stats', 'Win a chest in ' + P.ARENAS[P.arenaOf(picked)].name + ' or beyond to unlock it.'));
     if (next) {
       const b = el('button', 'upgrade'), short = next.gold - me.gold, few = next.copies - own.copies, bar = el('span', 'copies'), fill = el('s');
-      fill.style.width = Math.min(1, own.copies / next.copies) * 100 + '%'; bar.append(fill, el('b', '', own.copies + ' of ' + next.copies + ' copies'));
+      fill.style.width = Math.min(1, own.copies / next.copies) * 100 + '%'; bar.append(fill, el('b', '', few > 0 ? own.copies + ' of ' + next.copies + ' copies' : own.copies + ' copies (' + next.copies + ' needed)'));
       b.append('Upgrade ', image('coin'), ' ' + next.gold); b.disabled = !P.canUpgrade(me, picked);
       b.onclick = () => { if (!P.change((s) => P.upgrade(s, picked))) return; TW.sound.play('upgrade'); paintCards(); box.classList.remove('glow'); void box.offsetWidth; box.classList.add('glow'); };
       const row = el('div', 'raise'); row.append(b, swap); box.append(bar, row);
       if (b.disabled) box.append(el('p', 'stats', few > 0 ? 'Chests hold more copies.' : 'You need ' + short + ' more gold.'));
     } else { const row = el('div', 'raise'); row.append(swap); box.append(row); }
   }
-  $('edit').onclick = () => { mode = 'trophies'; picked = upgradable()[0] || null; show('decks'); $('decks').scrollTop = 0; };
+  $('edit').onclick = () => { mode = 'trophies'; picked = me.fresh[0] || upgradable()[0] || null; show('decks'); if (picked) seen(picked); $('decks').scrollTop = 0; };
   $('sparEdit').onclick = () => { mode = 'practice'; picked = null; show('decks'); $('decks').scrollTop = 0; };
   $('done').onclick = () => { picked = null; moving = false; show(mode === 'trophies' ? 'menu' : 'practice'); };
   $('train').onclick = () => show('practice');
@@ -147,21 +151,39 @@
     const chest = el('button', 'chest'); chest.append(image('chest'), el('b', '', 'Tap to open'));
     box.append(chest);
     chest.onclick = () => {
-      TW.sound.play('chest');
+      TW.sound.play('chest'); P.change((s) => { s.unopened = null; });
       const got = out.chest, loot = el('div', 'loot'), item = (node, text, cls) => { const d = el('div', 'item ' + (cls || '')); d.append(node, el('b', '', text)); d.style.animationDelay = 0.25 + loot.children.length * 0.18 + 's'; loot.append(d); };
       if (got.unlocked) item(face(got.unlocked, 150), 'New: ' + TW.cards[got.unlocked].name, 'new');
       const gold = pay('coin', '+' + got.gold); gold.classList.add('fresh'); row.append(gold);
       for (const { id, count } of got.copies) item(face(id, 150), count + ' × ' + TW.cards[id].name);
-      chest.replaceWith(image('chest-open', 'opened' + (out.arena ? ' small' : '')), loot);
-      if (out.arena) { const up = el('div', 'newArena'), k = el('canvas'); k.width = 640; k.height = 170; TW.art.scene(k, out.arena.id); up.append(k, el('b', '', 'New arena: ' + out.arena.name)); box.append(up); }
-      buttons(true);
+      chest.replaceWith(image('chest-open', 'opened'), loot);
+      if (out.arena) { // reaching an Arena gets a page of its own
+        const on = el('button', 'big medium', 'Continue');
+        on.onclick = () => {
+          const up = el('div', 'newArena'), k = el('canvas'), can = el('div', 'loot'), at = P.ARENAS.findIndex((a) => a.id === out.arena.id);
+          k.width = 840; k.height = 380; TW.art.scene(k, out.arena.id); up.append(k, el('b', '', out.arena.name));
+          for (const id of P.ARENAS[at].cards) { const d = el('div', 'item'); d.append(face(id, 150), el('b', '', TW.cards[id].name)); can.append(d); }
+          $('verdict').textContent = 'New arena!'; $('detail').textContent = 'These cards can now be found in chests:';
+          TW.sound.play('win'); box.replaceChildren(up, can); buttons(true); $('result').scrollTop = 0;
+        };
+        box.append(on);
+      } else buttons(true);
       const n = upgradable().length; $('home').textContent = n ? 'Menu: ' + plural(n, 'upgrade') + ' ready' : 'Menu';
     };
+  }
+
+  /* A Chest won just before the game was closed is still there to open. */
+  function resume() {
+    const out = me.unopened;
+    if (!out) return false;
+    $('verdict').textContent = 'Your chest'; $('detail').textContent = 'You won this last time.'; $('result').dataset.won = 'yes';
+    reward(out); $('again').hidden = true; show('result'); document.body.classList.remove('playing'); document.body.classList.add('resumed');
+    return true;
   }
 
   let repaint = 0;
   TW.sprites.onLoad((name) => { if (!name.endsWith('-card')) return; clearTimeout(repaint); repaint = setTimeout(() => { for (const id of ['menu', 'practice', 'decks']) if (!$(id).hidden) show(id); }, 30); }); // swap stand-in pictures for finished ones
   prepare();
   if (navigator.storage && navigator.storage.persist) addEventListener('pointerup', () => navigator.storage.persist().catch(() => {}), { once: true }); // ask the browser to keep the save
-  TW.menus = { show, face, trophyBattle, practiceBattle, settle, reward };
+  TW.menus = { show, face, trophyBattle, practiceBattle, settle, reward, resume };
 })();

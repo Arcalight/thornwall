@@ -1,9 +1,17 @@
-/* Original sound effects, synthesised on the fly. */
+/* Original sound effects: files in sounds/ (written by sounds/make.py), loaded once sound may start. */
 (function () {
   const TW = (window.Thornwall = window.Thornwall || {});
   const KEY = 'thornwall-muted';
-  let ctx = null, noise = null, muted = false;
-  const last = {};
+  /* name: loudness and the files to choose from */
+  const SOUNDS = {
+    tap: [0.35], deny: [0.5], troop: [0.75], building: [0.75], spell: [0.5], arrow: [0.3], bolt: [0.3], sling: [0.5], spark: [0.35], frost: [0.3],
+    blade: [0.3, 'blade1', 'blade2', 'blade3'], claw: [0.4, 'claw1', 'claw2'], peck: [0.22], stone: [0.45, 'stone1', 'stone2'], heavy: [0.8], spin: [0.4],
+    fall: [0.4], splinter: [0.7], tower: [1], fireball: [0.95], rock: [0.7], burst: [0.55], rain: [0.7], grow: [0.6],
+    coin: [0.4], chest: [0.8], upgrade: [0.7], horn: [0.6], alarm: [0.7], cheer: [0.7], win: [0.75], lose: [0.65],
+  };
+  const files = Object.entries(SOUNDS).flatMap(([name, [, ...list]]) => (list.length ? list : [name]));
+  let ctx = null, out = null, muted = false;
+  const last = {}, clips = {};
   try { muted = localStorage.getItem(KEY) === '1'; } catch (e) {}
 
   function wake() { // browsers only allow sound after a touch
@@ -11,58 +19,38 @@
     if (!AC) return;
     if (!ctx) {
       ctx = new AC();
-      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-      const d = noise.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      out = ctx.createDynamicsCompressor(); // holds a busy fight together, so nothing crackles
+      out.threshold.value = -14; out.knee.value = 10; out.ratio.value = 5; out.attack.value = 0.004; out.release.value = 0.14;
+      out.connect(ctx.destination);
+      files.forEach(load);
     }
     if (ctx.state !== 'running') ctx.resume().then(() => TW.music.update()).catch(() => {});
     else TW.music.update();
   }
-  function env(at, len, vol) {
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, at);
-    g.gain.exponentialRampToValueAtTime(0.001, at + len);
-    g.connect(ctx.destination);
-    return g;
+  async function load(name) {
+    try {
+      const res = await fetch('sounds/' + name + '.mp3');
+      if (!res.ok) return;
+      const data = await res.arrayBuffer(), buffer = await new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)), d = buffer.getChannelData(0);
+      let from = 0;
+      while (from < d.length && Math.abs(d[from]) < 0.01) from++; // the silence an MP3 adds in front would sound like lag
+      clips[name] = { buffer, from: Math.max(0, from / buffer.sampleRate - 0.002) };
+    } catch (e) {} // a missing effect is only silence
   }
-  function tone(from, to, len, vol, type, wait) {
-    const at = ctx.currentTime + (wait || 0), o = ctx.createOscillator();
-    o.type = type || 'triangle';
-    o.frequency.setValueAtTime(from, at);
-    o.frequency.exponentialRampToValueAtTime(to, at + len);
-    o.connect(env(at, len, vol)); o.start(at); o.stop(at + len);
-  }
-  function hiss(freq, len, vol, wait) {
-    const at = ctx.currentTime + (wait || 0), s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
-    s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq;
-    s.connect(f); f.connect(env(at, len, vol)); s.start(at, Math.random() * 0.5, len);
-  }
-  const tune = (notes, gap, vol) => notes.forEach((n, i) => tone(n, n, gap * 2.2, vol, 'triangle', i * gap));
-  const sounds = {
-    tap: () => tone(520, 700, 0.06, 0.12),
-    deny: () => tone(190, 140, 0.14, 0.18, 'square'),
-    play: () => { tone(170, 70, 0.2, 0.4); hiss(500, 0.14, 0.3); },
-    shoot: () => hiss(2600, 0.06, 0.1),
-    hit: () => { hiss(1400, 0.05, 0.16); tone(300, 160, 0.05, 0.08, 'square'); },
-    heavy: () => { tone(150, 55, 0.16, 0.35); hiss(700, 0.1, 0.3); },
-    death: () => tone(420, 110, 0.14, 0.14),
-    rain: () => { for (let i = 0; i < 6; i++) hiss(1900 + i * 150, 0.07, 0.25, i * 0.035); },
-    crash: () => { hiss(300, 0.8, 0.9); tone(110, 30, 0.7, 0.6, 'sawtooth'); },
-    horn: () => tune([392, 523], 0.16, 0.25),
-    win: () => tune([392, 494, 587, 784, 988], 0.14, 0.28),
-    chest: () => { hiss(900, 0.25, 0.3); tone(180, 320, 0.22, 0.25); tune([523, 659, 784, 1047, 1319], 0.09, 0.22); },
-    upgrade: () => { tune([440, 554, 659, 880], 0.08, 0.25); hiss(3200, 0.3, 0.12, 0.2); },
-    lose: () => tune([392, 349, 311, 233], 0.22, 0.24),
-  };
   function play(name) {
     if (muted || !ctx || ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-    if (now - (last[name] || -1) < 0.05) return;
+    const [loud, ...list] = SOUNDS[name], now = ctx.currentTime, clip = clips[list.length ? list[Math.floor(Math.random() * list.length)] : name];
+    if (!clip || now - (last[name] || -1) < 0.06) return;
     last[name] = now;
-    sounds[name]();
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = clip.buffer;
+    s.playbackRate.value = loud < 0.6 || name === 'heavy' ? 0.93 + Math.random() * 0.14 : 1; // no two blows quite alike
+    g.gain.value = loud * (0.88 + Math.random() * 0.12);
+    s.connect(g); g.connect(out); s.start(now, clip.from);
   }
   TW.sound = {
-    wake, play,
+    wake, play, files,
+    get ready() { return Object.keys(clips).length; },
     get context() { return ctx; },
     get muted() { return muted; },
     toggle() { muted = !muted; try { localStorage.setItem(KEY, muted ? '1' : '0'); } catch (e) {} return muted; },
