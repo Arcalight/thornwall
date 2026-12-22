@@ -5,7 +5,7 @@
   const canvas = document.getElementById('field'), c = canvas.getContext('2d');
   const backdrop = document.createElement('canvas');
   const v = { tx: 20, ty: 16, left: 0, top: 0, x: (t) => v.left + t * v.tx, y: (t) => v.top + t * v.ty };
-  let dpr = 1, fx = [], shake = 0, banner = null, clock = 0;
+  let dpr = 1, fx = [], shake = 0, banner = null, clock = 0, frameTime = 0;
 
   function layout() {
     dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -79,10 +79,24 @@
     }
     const drop = Math.max(0, landing - 0.8) * 10;
     if (flash) c.filter = 'brightness(1.5)';
-    TW.art.figure(c, e.card, sx, sy - (lift + drop) * v.tx, v.tx, { side: e.side, face: e.face, time: clock + e.id, step: e.moving ? clock * 9 * Math.max(0.8, e.speed) + e.id : 0, swing: Math.max(0, 1 - (m.t - e.struck) / 0.3) });
+    if (!TW.sprites.has(e.card) || !rendered(e, sx, sy - drop * v.tx, m)) TW.art.figure(c, e.card, sx, sy - (lift + drop) * v.tx, v.tx, { side: e.side, face: e.face, time: clock + e.id, step: e.moving ? clock * 9 * Math.max(0.8, e.speed) + e.id : 0, swing: Math.max(0, 1 - (m.t - e.struck) / 0.3) });
     c.filter = 'none'; c.globalAlpha = 1;
     if (e.kind === 'troop' && e.slowUntil > m.t) { c.strokeStyle = '#c9f4ff'; c.lineWidth = 2.5; c.setLineDash([4, 4]); c.beginPath(); c.ellipse(sx, sy, e.r * v.tx * 1.35, e.r * v.tx * 0.75, 0, 0, 7); c.stroke(); c.setLineDash([]); }
     if (TW.battle.charging(e)) { c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; for (const d of [-0.4, 0, 0.4]) { c.beginPath(); c.moveTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 0.7); c.lineTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 1.6); c.stroke(); } }
+  }
+
+  const looks = new WeakMap(); // the way each fighter is seen to face, turning smoothly after its real heading
+  function rendered(e, x, y, m) {
+    let look = looks.get(e);
+    if (look === undefined) look = e.heading;
+    const off = Math.atan2(Math.sin(e.heading - look), Math.cos(e.heading - look));
+    look += Math.max(-9 * frameTime, Math.min(9 * frameTime, off));
+    looks.set(e, look);
+    const since = m.t - e.struck, walking = e.moving && since > 0.3;
+    return TW.sprites.draw(c, e.card, x, y, v.tx, {
+      side: e.side, look, walk: walking ? (clock * e.speed) / TW.spriteData[e.card].stride + e.id * 0.37 : undefined,
+      strike: TW.sprites.strikeFrame(since, e.cd, !!e.target && e.deploy <= 0), breath: walking ? 1 : 1 + Math.sin(clock * 2.6 + e.id) * 0.012,
+    });
   }
 
   /* A growing Bramble Patch lies on the ground, under everyone's feet. */
@@ -120,11 +134,11 @@
     c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.fillStyle = 'rgba(255,255,255,.22)';
     const r = card.radius || (card.shot && !card.buildingsOnly ? card.range + card.r : 0.9);
     c.beginPath(); c.ellipse(x, y, r * v.tx, r * v.ty, 0, 0, 7); c.fill(); c.stroke();
-    if (card.type !== 'spell') { c.globalAlpha = 0.75; TW.art.figure(c, g.card, x, y - (card.air ? v.tx : 0), v.tx * 1.1, { side: 0, time: clock }); c.globalAlpha = 1; }
+    if (card.type !== 'spell') { c.globalAlpha = 0.75; if (!TW.sprites.draw(c, g.card, x, y, v.tx * 1.1, { side: 0, look: -Math.PI / 2 })) TW.art.figure(c, g.card, x, y - (card.air ? v.tx : 0), v.tx * 1.1, { side: 0, time: clock }); c.globalAlpha = 1; }
   }
 
   function draw(m, k, dt, ghost) {
-    clock += dt;
+    clock += dt; frameTime = dt;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(backdrop, 0, 0);
     shake = Math.max(0, shake - dt);

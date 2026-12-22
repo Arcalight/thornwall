@@ -7,8 +7,8 @@ All names, art and sounds are original. Terms: [GLOSSARY.md](GLOSSARY.md). Decis
 ## Stages
 The owner tries each stage on their phone before the next one starts.
 1. **Playable battle with stand-in art** (done): Practice at three difficulties
-2. **All 16 Cards with stand-in art, and a Deck picker** (current)
-3. One trial Blender character, the Bear
+2. All 16 Cards with stand-in art, and a Deck picker (done)
+3. **One trial Blender character, the Bear** (current)
 4. Final art for all 16 Cards, plus music
 5. Trophies, 4 Arenas, instant Chests, gold, Card Levels, unlocks
 
@@ -25,3 +25,5 @@ Until stage 5 adds unlocks, all 16 can be put in the Deck. The Opponent brings a
 
 ## Develop
 Plain HTML/JS/CSS, no build step. Serve the folder with `python -m http.server 8123`. Run the tests with `./run-tests.sh` (headless Chrome).
+
+Characters are modelled in Python with Blender: `art/kit.py` holds the shared look, `art/bear.py` the Bear, and `art/render.py` renders the sheets in `sprites/` (`pip install bpy pillow`, then `python art/render.py bear`).

@@ -41,6 +41,7 @@
   $('edit').onclick = () => { picked = null; $('swap').textContent = SWAP_HINT; paintDeck(); show('decks'); $('decks').scrollTop = 0; };
   $('done').onclick = () => { picked = null; show('menu'); };
   paintDeck();
+  TW.sprites.onLoad(() => { paintDeck(); shown.length = 0; }); // swap stand-in pictures for finished ones
   document.querySelectorAll('[data-level]').forEach((b) => (b.onclick = () => start(b.dataset.level)));
   $('again').onclick = () => start(level);
   $('home').onclick = $('quit').onclick = () => { match = null; running = false; show('menu'); };

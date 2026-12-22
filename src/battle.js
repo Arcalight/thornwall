@@ -53,7 +53,7 @@
   }
 
   function add(m, e) {
-    Object.assign(e, { id: m.nextId++, maxHp: e.hp, px: e.x, py: e.y, cd: 0, target: null, scan: 0, slowUntil: -9, run: 0, moving: false, struck: -9, hurt: -9, face: e.side ? 1 : -1 });
+    Object.assign(e, { id: m.nextId++, maxHp: e.hp, px: e.x, py: e.y, cd: 0, target: null, scan: 0, slowUntil: -9, run: 0, moving: false, struck: -9, hurt: -9, face: e.side ? 1 : -1, heading: e.side ? Math.PI / 2 : -Math.PI / 2 });
     m.entities.push(e);
     return e;
   }
@@ -230,6 +230,7 @@
     const foe = e.target;
     if (!foe) return;
     if (gap(e, foe) <= e.range) {
+      e.heading = Math.atan2(foe.y - e.y, foe.x - e.x);
       if (Math.abs(foe.x - e.x) > 0.1) e.face = foe.x > e.x ? 1 : -1;
       if (e.cd > 0) return;
       e.cd = e.hitTime;
@@ -251,6 +252,7 @@
     if (len < 0.001) return;
     const slowed = e.slowUntil > m.t, step = Math.min(len, e.speed * (charging(e) ? 1.6 : 1) * pace(m, e) * DT);
     e.run = slowed ? 0 : e.run + step;
+    e.heading = Math.atan2(dy, dx);
     e.x += (dx / len) * step;
     e.y += (dy / len) * step;
     e.moving = true;

@@ -241,6 +241,7 @@
     const g = c.createLinearGradient(0, 0, 0, h), tone = { troop: ['#ffe9b0', '#f0b860'], spell: ['#e0c8ff', '#9a72e0'], building: ['#cfe8f5', '#7fb0cf'] }[card.type];
     g.addColorStop(0, tone[0]); g.addColorStop(1, tone[1]); c.fillStyle = g; c.fillRect(0, 0, w, h);
     c.fillStyle = 'rgba(255,255,255,.28)'; for (let i = 0; i < 9; i += 2) { c.beginPath(); c.moveTo(w / 2, h * 0.6); c.arc(w / 2, h * 0.6, h, (i * Math.PI) / 4.5, ((i + 1) * Math.PI) / 4.5); c.fill(); }
+    if (TW.sprites.portrait(c, id, w, h)) return;
     const put = (x, y, s) => figure(c, id, w * x, h * y, w * s, { side: 0, swing: 0.15 });
     ({
       knight: () => put(0.48, 0.9, 0.47), archers: () => { put(0.3, 0.74, 0.38); put(0.62, 0.92, 0.46); }, bear: () => put(0.5, 0.93, 0.4),
