@@ -37,5 +37,14 @@
   TW.cards.skeleton = troop({ name: 'Skeleton', cost: 0.6, hp: 60, dmg: 45, hitTime: 1.1, range: 0.4, speed: 1.3, r: 0.33, mass: 2 });
   for (const id in TW.cards) TW.cards[id].id = id;
 
+  /* Rarity says how seldom copies turn up. A rarer Card is not stronger: it comes in fewer copies and needs fewer (`copies` is that share). */
+  TW.rarities = [
+    { id: 'common', name: 'Common', color: '#aab3c8', copies: 1, cards: ['knight', 'archers', 'sparrows', 'hedgehogs', 'arrowrain', 'watchtower', 'pikemen', 'bramble'] },
+    { id: 'rare', name: 'Rare', color: '#2fd0a6', copies: 0.5, cards: ['bear', 'fox', 'boar', 'badger', 'burrow', 'sapper', 'fireball', 'ballista'] },
+    { id: 'heroic', name: 'Heroic', color: '#b96bff', copies: 0.3, cards: ['wizard', 'owl', 'druid', 'catapult', 'warhorn'] },
+    { id: 'fabled', name: 'Fabled', color: '#ffc02e', copies: 0.2, cards: ['troll', 'necromancer', 'wyvern'] },
+  ];
+  TW.rarities.forEach((r, rank) => { r.rank = rank; for (const id of r.cards) TW.cards[id].rarity = r; });
+
   TW.starterDeck = ['knight', 'archers', 'bear', 'sparrows', 'hedgehogs', 'fox', 'arrowrain', 'watchtower'];
 })();

@@ -11,7 +11,9 @@ The owner tries each stage on their phone before the next one starts.
 3. One trial Blender character, the Bear (done)
 4. Final art for all 16 Cards and the Towers, plus music (`music/compose.py` holds the notes, `sounds/make.py` the effects) (done)
 5. Trophies, 4 Arenas, instant Chests, gold, Card Levels, unlocks (done)
-6. **Recorded instruments, weightier effects, and 8 more fantasy and medieval Cards** (current)
+6. Recorded instruments, weightier effects, and 8 more fantasy and medieval Cards (done)
+7. **Card Rarity** (current)
+8. Eight more Cards: [docs/next-cards.md](docs/next-cards.md)
 
 ## The 24 Cards
 - Starting 8: Knight, Archers, Bear, Sparrows, Hedgehogs, Fox, Arrow Rain, Watchtower
@@ -26,6 +28,7 @@ The numbers are in `src/progress.js`.
 - A loss costs 10 Trophies (more in the last two Arenas) but gives a little gold, and never drops the Player out of an Arena
 - The Opponent's skill, Card Levels and Cards follow the Player's Trophies. Its Cards are never far above the Player's own Levels, and it eases off after losses in a row. It never cheats
 - Each Card Level adds 7% health and damage, up to Level 8. Towers are as strong as the average Card in their Deck
+- Cards are Common, Rare, Heroic or Fabled (`TW.rarities` in `src/cards.js`). Rarer Cards come in fewer copies and need fewer, so none is stronger or slower to raise
 - Practice has every Card open at Level 1, with its own Deck, and earns nothing
 - Progress is saved on each phone (`thornwall-progress`); no accounts
 

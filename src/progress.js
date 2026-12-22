@@ -10,7 +10,7 @@
     { id: 'snow', name: 'Frostmere', from: 350, cards: ['troll', 'fireball', 'ballista', 'burrow'] },
     { id: 'night', name: 'Lantern Wood', from: 600, cards: ['necromancer', 'catapult', 'wyvern', 'warhorn'] },
   ];
-  // what raising a Card from Level 1, 2, 3... takes
+  // what raising a Common Card from Level 1, 2, 3... takes; rarer Cards need a smaller share of the copies, as Chests hold fewer of them
   const COPIES = [2, 4, 8, 14, 22, 32, 45], GOLD = [20, 45, 90, 150, 240, 360, 500];
 
   const fresh = () => ({ v: 1, trophies: 0, best: 0, gold: 0, battles: 0, wins: 0, losses: 0, fresh: [], unopened: null, deck: TW.starterDeck.slice(), cards: Object.fromEntries(TW.starterDeck.map((id) => [id, { level: 1, copies: 0 }])) });
@@ -32,11 +32,12 @@
   const arenaAt = (trophies) => ARENAS.reduce((n, a, i) => (trophies >= a.from ? i : n), 0);
   const arena = (s) => arenaAt(s.best); // once reached, never lost
   const arenaOf = (id) => ARENAS.findIndex((a) => a.cards.includes(id)); // -1: a starting Card
-  const need = (level) => (level >= MAX ? null : { copies: COPIES[level - 1], gold: GOLD[level - 1] });
-  const canUpgrade = (s, id) => { const c = s.cards[id], n = c && need(c.level); return !!n && c.copies >= n.copies && s.gold >= n.gold; };
+  const portion = (id, n) => Math.max(1, Math.round(n * TW.cards[id].rarity.copies));
+  const need = (id, level) => (level >= MAX ? null : { copies: portion(id, COPIES[level - 1]), gold: GOLD[level - 1] });
+  const canUpgrade = (s, id) => { const c = s.cards[id], n = c && need(id, c.level); return !!n && c.copies >= n.copies && s.gold >= n.gold; };
   function upgrade(s, id) {
     if (!canUpgrade(s, id)) return false;
-    const c = s.cards[id], n = need(c.level);
+    const c = s.cards[id], n = need(id, c.level);
     c.copies -= n.copies; s.gold -= n.gold; c.level++;
     return true;
   }
@@ -52,8 +53,9 @@
       const mine = open.filter((id) => s.deck.includes(id)), from = mine.length && random() < 0.7 ? mine : open; // mostly for the Deck in use
       const id = from[Math.floor(random() * from.length)];
       open.splice(open.indexOf(id), 1);
-      s.cards[id].copies += share;
-      out.copies.push({ id, count: share });
+      const count = portion(id, share);
+      s.cards[id].copies += count;
+      out.copies.push({ id, count });
     }
     s.gold += out.gold;
     return out;

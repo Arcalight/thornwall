@@ -17,9 +17,15 @@
     for (let i = 0; i < 45; i++) { const out = win(s, r); if (out.arena) arenas++; if (out.chest.unlocked) eq(P.arenaOf(out.chest.unlocked) <= P.arena(s), true); }
     eq(arenas, 3); eq(Object.keys(s.cards).length, 24);
   });
+  test('every card has a rarity, and rarer ones need and give fewer copies', () => {
+    for (const id of TW.pool) eq(TW.rarities.filter((r) => r.cards.includes(id)).length, 1);
+    for (let l = 1; l < P.MAX; l++) { const n = ['knight', 'bear', 'wizard', 'troll'].map((id) => P.need(id, l).copies); eq(n.every((x, i) => x >= 1 && (!i || x <= n[i - 1])), true); }
+    const s = P.fresh(); s.deck = ['troll', 'knight']; s.cards = { troll: { level: 1, copies: 0 }, knight: { level: 1, copies: 0 } };
+    for (let i = 0; i < 60; i++) P.chest(s, B.rng(i)); eq(s.cards.troll.copies < s.cards.knight.copies / 3, true);
+  });
   test('an upgrade takes copies and gold, and stops at the top level', () => {
     const s = P.fresh(); eq(P.upgrade(s, 'bear'), false); eq(P.upgrade(s, 'owl'), false);
-    s.gold = 20; s.cards.bear.copies = 3; eq(P.upgrade(s, 'bear'), true); eq(s.cards.bear.level, 2); eq(s.cards.bear.copies, 1); eq(s.gold, 0);
+    s.gold = 20; s.cards.bear.copies = 2; eq(P.upgrade(s, 'bear'), true); eq(s.cards.bear.level, 2); eq(s.cards.bear.copies, 1); eq(s.gold, 0);
     s.gold = 1e6; s.cards.bear.copies = 1e4; while (P.upgrade(s, 'bear')); eq(s.cards.bear.level, P.MAX);
   });
   test('with every card at the top level a chest gives gold only', () => {

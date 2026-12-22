@@ -32,15 +32,17 @@
 
   /* ---- pieces ---- */
   const face = (id, w) => { const k = el('canvas'); k.width = w; k.height = Math.round(w * 1.2); TW.art.cardFace(k, id); return k; };
+  const glint = (node, id) => { if (TW.cards[id].rarity.id === 'fabled') node.classList.add('fabled'); return node; }; // a light passes over Fabled Cards
+  const rank = (id) => { const r = TW.cards[id].rarity, s = el('span', 'rarity', r.name); s.style.color = r.color; return s; };
   function mini(id, o) {
     const card = TW.cards[id], owned = me.cards[id], b = el(o.onclick ? 'button' : 'div', 'mini' + (o.locked ? ' locked' : ''));
-    b.append(face(id, 150));
+    b.append(face(id, 150)); if (!o.locked) glint(b, id);
     if (!o.locked) b.append(el('i', '', card.cost));
     if (o.level) b.append(el('span', '', 'Level ' + owned.level));
     if (o.level && me.fresh.includes(id)) b.append(el('em', '', 'New'));
     else if ((o.level || o.ready) && P.canUpgrade(me, id)) b.append(el('u', '', '▲'));
     if (o.note) b.append(el('span', '', o.note));
-    b.setAttribute('aria-label', card.name + ', costs ' + card.cost + (o.level ? ', level ' + owned.level : '') + (o.note ? ', ' + o.note : '') + '. ' + card.blurb);
+    b.setAttribute('aria-label', card.name + ', ' + card.rarity.name + ', costs ' + card.cost + (o.level ? ', level ' + owned.level : '') + (o.note ? ', ' + o.note : '') + '. ' + card.blurb);
     if (o.onclick) b.onclick = () => { TW.sound.play('tap'); o.onclick(id); };
     return b;
   }
@@ -104,8 +106,8 @@
   function paintDetail() {
     const box = $('about');
     if (!picked) return box.replaceChildren(el('p', '', 'Tap a card to see it, upgrade it or swap it.'));
-    const inside = deckNow().includes(picked), c = TW.cards[picked], own = mode === 'trophies' ? me.cards[picked] : null, level = own ? own.level : 1, next = own && P.need(level);
-    const title = el('p'); title.append(el('b', '', c.name), (own ? ' · Level ' + level + (next ? '' : ' (top level)') : '') + ' · ' + c.blurb);
+    const inside = deckNow().includes(picked), c = TW.cards[picked], own = mode === 'trophies' ? me.cards[picked] : null, level = own ? own.level : 1, next = own && P.need(picked, level);
+    const title = el('p'); title.append(el('b', '', c.name), ' · ', rank(picked), (own ? ' · Level ' + level + (next ? '' : ' (top level)') : '') + ' · ' + c.blurb);
     const at = (v) => change(TW.battle.atLevel(v, level), next && TW.battle.atLevel(v, level + 1));
     const stats = el('p', 'stats', [c.hp && 'Health ' + at(c.hp), c.dmg && 'Damage ' + at(c.dmg) + (c.lasts ? ' every ' + c.every + ' s' : ''), c.heal && 'Heals ' + at(c.heal.hp) + ' a second', c.regen && 'Heals itself ' + at(c.regen) + ' a second',
       c.haste && 'Lasts ' + change(TW.battle.hasteTime(c, level).toFixed(1), next && TW.battle.hasteTime(c, level + 1).toFixed(1)) + ' s', c.spawn && TW.cards[c.spawn.card].name + ' health ' + at(TW.cards[c.spawn.card].hp)].filter(Boolean).join(' · '));
@@ -153,17 +155,17 @@
     box.append(chest);
     chest.onclick = () => {
       TW.sound.play('chest'); P.change((s) => { s.unopened = null; });
-      const got = out.chest, loot = el('div', 'loot'), item = (node, text, cls) => { const d = el('div', 'item ' + (cls || '')); d.append(node, el('b', '', text)); d.style.animationDelay = 0.25 + loot.children.length * 0.18 + 's'; loot.append(d); };
-      if (got.unlocked) item(face(got.unlocked, 150), 'New: ' + TW.cards[got.unlocked].name, 'new');
+      const got = out.chest, loot = el('div', 'loot'), item = (id, text, cls) => { const d = glint(el('div', 'item ' + (cls || '')), id); d.append(face(id, 150), rank(id), el('b', '', text)); d.style.animationDelay = 0.25 + loot.children.length * 0.18 + 's'; loot.append(d); };
       const gold = pay('coin', '+' + got.gold); gold.classList.add('fresh'); row.append(gold);
-      for (const { id, count } of got.copies) item(face(id, 150), count + ' × ' + TW.cards[id].name);
+      for (const { id, count } of got.copies.slice().sort((a, b) => TW.cards[a.id].rarity.rank - TW.cards[b.id].rarity.rank)) item(id, count + ' × ' + TW.cards[id].name); // the best comes last
+      if (got.unlocked) item(got.unlocked, 'New: ' + TW.cards[got.unlocked].name, 'new');
       chest.replaceWith(image('chest-open', 'opened'), loot);
       if (out.arena) { // reaching an Arena gets a page of its own
         const on = el('button', 'big medium', 'Continue');
         on.onclick = () => {
           const up = el('div', 'newArena'), k = el('canvas'), can = el('div', 'loot'), at = P.ARENAS.findIndex((a) => a.id === out.arena.id);
           k.width = 840; k.height = 380; TW.art.scene(k, out.arena.id); up.append(k, el('b', '', out.arena.name));
-          for (const id of P.ARENAS[at].cards) { const d = el('div', 'item'); d.append(face(id, 150), el('b', '', TW.cards[id].name)); can.append(d); }
+          for (const id of P.ARENAS[at].cards) { const d = glint(el('div', 'item'), id); d.append(face(id, 150), rank(id), el('b', '', TW.cards[id].name)); can.append(d); }
           $('verdict').textContent = 'New arena!'; $('detail').textContent = 'These cards can now be found in chests:';
           TW.sound.play('win'); box.replaceChildren(up, can); buttons(true); $('result').scrollTop = 0;
         };

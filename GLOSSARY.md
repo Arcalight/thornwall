@@ -102,5 +102,9 @@ The reward for winning a Battle, opened immediately. Holds gold and Card copies.
 How strong the Player's version of a Card is, raised with gold and copies of that Card. Runs from 1 to 8.
 _Avoid_: Rank
 
+**Rarity**:
+How seldom copies of a Card turn up: Common, Rare, Heroic or Fabled. A rarer Card is not stronger, and needs fewer copies to raise its Card Level.
+_Avoid_: Epic, Legendary, tier
+
 **Practice**:
 A Battle at a difficulty the Player picks, with no Trophies at stake and every Card open at Level 1.

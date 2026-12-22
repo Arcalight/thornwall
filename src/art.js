@@ -342,8 +342,24 @@
     ground(k, v, canvas.width, canvas.height, arena);
   }
 
+  /* Rarity shows as the colour of the frame and as a gem whose shape differs too, for anyone who cannot tell the colours apart. */
+  function frame(c, w, h, rarity) {
+    const t = w * 0.05, x = w / 2, y = w * 0.085, r = w * [0.052, 0.075, 0.075, 0.1][rarity.rank], points = [0, 4, 6, 10][rarity.rank];
+    if (rarity.rank) { c.strokeStyle = rarity.color; c.lineWidth = t * 2; c.beginPath(); c.roundRect(0, 0, w, h, w * 0.06); c.stroke(); c.strokeStyle = 'rgba(42,26,51,.55)'; c.lineWidth = w * 0.012; c.beginPath(); c.roundRect(t, t, w - 2 * t, h - 2 * t, w * 0.05); c.stroke(); }
+    c.beginPath();
+    if (!points) c.arc(x, y, r, 0, 7);
+    for (let i = 0; i < points; i++) { const a = (i / points) * Math.PI * 2 - Math.PI / 2, q = points === 10 && i % 2 ? r * 0.5 : r; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); }
+    c.closePath(); c.lineJoin = 'round'; c.lineWidth = w * 0.035; c.strokeStyle = INK; c.stroke(); c.fillStyle = rarity.color; c.fill();
+    c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.arc(x - r * 0.2, y - r * 0.25, r * 0.22, 0, 7); c.fill();
+  }
+
   function cardFace(canvas, id) {
-    const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height, card = TW.cards[id];
+    const c = canvas.getContext('2d');
+    paintFace(c, id, canvas.width, canvas.height);
+    frame(c, canvas.width, canvas.height, TW.cards[id].rarity);
+  }
+  function paintFace(c, id, w, h) {
+    const card = TW.cards[id];
     const g = c.createLinearGradient(0, 0, 0, h), tone = { troop: ['#ffe9b0', '#f0b860'], spell: ['#e0c8ff', '#9a72e0'], building: ['#cfe8f5', '#7fb0cf'] }[card.type];
     g.addColorStop(0, tone[0]); g.addColorStop(1, tone[1]); c.fillStyle = g; c.fillRect(0, 0, w, h);
     c.fillStyle = 'rgba(255,255,255,.28)'; for (let i = 0; i < 9; i += 2) { c.beginPath(); c.moveTo(w / 2, h * 0.6); c.arc(w / 2, h * 0.6, h, (i * Math.PI) / 4.5, ((i + 1) * Math.PI) / 4.5); c.fill(); }

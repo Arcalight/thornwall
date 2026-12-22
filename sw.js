@@ -1,7 +1,7 @@
 /* Service worker: plays from the saved copy. A new CACHE name is what delivers an update, so raise it with every
    release, and add every new file to SHELL.
    Other apps share this origin, so only ever touch caches that start with "thornwall-". */
-const CACHE = 'thornwall-shell-v7';
+const CACHE = 'thornwall-shell-v8';
 const CAST = ['bear', 'knight', 'archers', 'sparrows', 'hedgehogs', 'fox', 'watchtower', 'wizard', 'boar', 'owl', 'badger', 'catapult', 'burrow', 'pikemen', 'sapper', 'druid', 'ballista', 'troll', 'necromancer', 'wyvern'];
 const NOISES = ['tap', 'deny', 'troop', 'building', 'spell', 'arrow', 'bolt', 'sling', 'spark', 'frost', 'blade1', 'blade2', 'blade3', 'claw1', 'claw2', 'peck', 'stone1', 'stone2', 'heavy', 'spin', 'fall', 'splinter', 'tower', 'fireball', 'rock', 'burst', 'rain', 'grow', 'flame', 'seed', 'soul', 'ballista', 'keg', 'heal', 'rally', 'coin', 'chest', 'upgrade', 'horn', 'alarm', 'cheer', 'win', 'lose'];
 const SHELL = [
