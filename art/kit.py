@@ -4,6 +4,7 @@ import bpy
 import bmesh
 from mathutils import Vector, Matrix, Euler
 
+GOLD, STEEL, LEATHER, INK, WOOD, SKIN = '#ffb71e', '#c4cfe2', '#5a3018', '#1c1016', '#a8672f', '#ffc99a'
 FUR_TUFT = 0.5  # width of a tuft against its length
 
 
@@ -48,11 +49,30 @@ def mat(name, color, rough=0.6, metal=0.0, glow=0.0, mottle=0.0):
     return m
 
 
-def pivot(name, at, parent=None):
+def pivot(name, at, parent=None, rest=(0, 0, 0)):
     o = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(o)
-    o.parent, o.location, o['home'] = parent, at, at
+    o.parent, o.location, o['home'], o['rest'] = parent, at, at, rest
     return o
+
+
+def common(team):
+    """The materials nearly everyone wears."""
+    return {
+        'team': mat('team', team['main'], 0.38, 0.15), 'deep': mat('deep', team['dark'], 0.7), 'cloth': mat('cloth', team['main'], 0.75), 'light': mat('light', team['light'], 0.5),
+        'gold': mat('gold', GOLD, 0.28, 0.55), 'steel': mat('steel', STEEL, 0.3, 0.5), 'leather': mat('leather', LEATHER, 0.6), 'wood': mat('wood', WOOD, 0.7), 'skin': mat('skin', SKIN, 0.6),
+        'ink': mat('ink', INK, 0.15), 'white': mat('white', '#ffffff', 0.2, glow=1.0), 'cream': mat('cream', '#fff0d2', 0.6),
+    }
+
+
+def eyes(M, parent, y, z, apart, size=0.06, brow=None, whites=True):
+    for s in (-1, 1):
+        if whites:
+            ball('eye white', (s * apart, y, z), (size * 1.35, size * 0.7, size * 1.4), M['white'], parent)
+        ball('eye', (s * apart * 0.94, y - size * 0.5, z - size * 0.1), (size * 0.85, size * 0.55, size), M['ink'], parent)
+        ball('glint', (s * apart * 0.94 - size * 0.3, y - size * 1.0, z + size * 0.35), (size * 0.3,) * 3, M['white'], parent)
+        if brow:
+            ball('brow', (s * apart * 1.05, y - size * 0.25, z + size * 1.75), (size * 1.9, size * 0.7, size * 0.55), brow, parent, rot=(0.2, s * -0.38, s * 0.25))
 
 
 def _object(name, bm, material, parent, at=(0, 0, 0), rot=(0, 0, 0)):
@@ -76,6 +96,38 @@ def ball(name, at, size, material, parent, rot=(0, 0, 0)):
     bm = bmesh.new()
     _sphere(bm, (0, 0, 0), size, 24)
     return _object(name, bm, material, parent, at, rot)
+
+
+def rod(name, a, b, radius, material, parent, end=None):
+    """A round bar from a to b, tapering to radius `end`."""
+    a, b = Vector(a), Vector(b)
+    bm = bmesh.new()
+    turn = (b - a).normalized().to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=20, radius1=radius, radius2=radius if end is None else end, depth=(b - a).length, matrix=Matrix.Translation((a + b) / 2) @ turn)
+    return _object(name, bm, material, parent)
+
+
+def tube(name, points, radius, material, parent):
+    """A bent bar through the points, thinner at both ends."""
+    for i in range(len(points) - 1):
+        thin = [0.55 + 0.45 * math.sin(math.pi * (i + k) / (len(points) - 1)) for k in (0, 1)]
+        rod(name, points[i], points[i + 1], radius * thin[0], material, parent, radius * thin[1])
+        if i:
+            ball(name, points[i], (radius * thin[0],) * 3, material, parent)
+
+
+def slab(name, outline, thick, material, parent, at=(0, 0, 0), rot=(0, 0, 0), bevel=0.015):
+    """A flat shape in the XZ plane, given thickness along Y."""
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new((x, 0, z)) for x, z in outline])
+    o = _object(name, bm, material, parent, at, rot)
+    for p in o.data.polygons:
+        p.use_smooth = False
+    s = o.modifiers.new('thick', 'SOLIDIFY')
+    s.thickness, s.offset = thick, 0
+    b = o.modifiers.new('bevel', 'BEVEL')
+    b.width, b.segments = bevel, 2
+    return o
 
 
 def spike(name, at, way, radius, length, material, parent):

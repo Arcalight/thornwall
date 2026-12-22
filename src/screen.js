@@ -64,9 +64,9 @@
     const x = e.px + (e.x - e.px) * k, y = e.py + (e.y - e.py) * k, sx = v.x(x), sy = v.y(y);
     const flash = m.t - e.hurt < 0.09;
     if (e.kind === 'tower') {
-      shadow(x, y + 0.3, e.r * 1.25);
+      shadow(x, y + 0.3, e.r * 1.1);
       if (flash) c.filter = 'brightness(1.35)';
-      TW.art.tower(c, e, sx, sy + v.ty * 0.5, v.tx, clock);
+      if (!rendered(e, e.tower + 'tower', sx, sy, m, e.tower === 'king' ? 0.92 : 1)) TW.art.tower(c, e, sx, sy + v.ty * 0.5, v.tx, clock);
       c.filter = 'none';
       return;
     }
@@ -79,31 +79,40 @@
     }
     const drop = Math.max(0, landing - 0.8) * 10;
     if (flash) c.filter = 'brightness(1.5)';
-    if (!TW.sprites.has(e.card) || !rendered(e, sx, sy - drop * v.tx, m)) TW.art.figure(c, e.card, sx, sy - (lift + drop) * v.tx, v.tx, { side: e.side, face: e.face, time: clock + e.id, step: e.moving ? clock * 9 * Math.max(0.8, e.speed) + e.id : 0, swing: Math.max(0, 1 - (m.t - e.struck) / 0.3) });
+    if (!rendered(e, e.card, sx, sy - (lift + drop) * v.tx, m)) TW.art.figure(c, e.card, sx, sy - (lift + drop) * v.tx, v.tx, { side: e.side, face: e.face, time: clock + e.id, step: e.moving ? clock * 9 * Math.max(0.8, e.speed) + e.id : 0, swing: Math.max(0, 1 - (m.t - e.struck) / 0.3) });
     c.filter = 'none'; c.globalAlpha = 1;
     if (e.kind === 'troop' && e.slowUntil > m.t) { c.strokeStyle = '#c9f4ff'; c.lineWidth = 2.5; c.setLineDash([4, 4]); c.beginPath(); c.ellipse(sx, sy, e.r * v.tx * 1.35, e.r * v.tx * 0.75, 0, 0, 7); c.stroke(); c.setLineDash([]); }
     if (TW.battle.charging(e)) { c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; for (const d of [-0.4, 0, 0.4]) { c.beginPath(); c.moveTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 0.7); c.lineTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 1.6); c.stroke(); } }
   }
 
   const looks = new WeakMap(); // the way each fighter is seen to face, turning smoothly after its real heading
-  function rendered(e, x, y, m) {
+  function rendered(e, id, x, y, m, size = 1) {
+    const d = TW.sprites.data[id];
+    if (!d) return false;
     let look = looks.get(e);
     if (look === undefined) look = e.heading;
     const off = Math.atan2(Math.sin(e.heading - look), Math.cos(e.heading - look));
     look += Math.max(-9 * frameTime, Math.min(9 * frameTime, off));
     looks.set(e, look);
-    const since = m.t - e.struck, walking = e.moving && since > 0.3;
-    return TW.sprites.draw(c, e.card, x, y, v.tx, {
-      side: e.side, look, walk: walking ? (clock * e.speed) / TW.spriteData[e.card].stride + e.id * 0.37 : undefined,
-      strike: TW.sprites.strikeFrame(since, e.cd, !!e.target && e.deploy <= 0), breath: walking ? 1 : 1 + Math.sin(clock * 2.6 + e.id) * 0.012,
-    });
+    const since = m.t - e.struck, strike = TW.sprites.strikeFrame(since, e.cd, !!e.target && e.deploy <= 0);
+    let walk;
+    if (e.asleep) { walk = 0; look = Math.PI / 2; }
+    else if (d.loop) walk = strike ? undefined : clock * d.loop + e.id * 0.37;
+    else if (e.moving && since > 0.3) walk = (clock * e.speed) / d.stride + e.id * 0.37;
+    const still = walk === undefined && e.kind === 'troop';
+    if (!TW.sprites.draw(c, id, x, y, v.tx * size, { side: e.side, look, walk, strike, breath: still ? 1 + Math.sin(clock * 2.6 + e.id) * 0.012 : 1 })) return false;
+    if (e.asleep) {
+      const k = (clock * 0.6) % 1;
+      c.fillStyle = '#fff'; c.font = '800 ' + v.tx * 0.6 + 'px ui-rounded, system-ui'; c.globalAlpha = 1 - k; c.fillText('z', x + (0.7 + k * 0.3) * v.tx, y - (3 + k * 0.7) * v.tx); c.globalAlpha = 1;
+    }
+    return true;
   }
 
   /* A growing Bramble Patch lies on the ground, under everyone's feet. */
   function patch(s) {
     const x = v.x(s.x), y = v.y(s.y), q = Math.min(1, (s.total - s.left) * 4, s.left * 3);
     c.globalAlpha = q; c.fillStyle = 'rgba(52,92,40,.45)'; c.strokeStyle = TEAM[s.side].main; c.lineWidth = 2.5; c.beginPath(); c.ellipse(x, y, s.radius * v.tx, s.radius * v.ty, 0, 0, 7); c.fill(); c.stroke();
-    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.3) / 9) * s.radius * 0.8; TW.art.figure(c, 'bramble', x + Math.cos(a) * r * v.tx, y + Math.sin(a) * r * v.ty, v.tx * 0.85 * q, { side: s.side, face: i % 2 ? 1 : -1 }); }
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.3) / 9) * s.radius * 0.8; const px = x + Math.cos(a) * r * v.tx, py = y + Math.sin(a) * r * v.ty; if (!TW.sprites.picture(c, 'bramble', px, py, v.tx * 1.9 * q)) TW.art.figure(c, 'bramble', px, py, v.tx * 0.85 * q, { side: s.side, face: i % 2 ? 1 : -1 }); }
     c.globalAlpha = 1;
   }
 
@@ -134,7 +143,7 @@
     c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.fillStyle = 'rgba(255,255,255,.22)';
     const r = card.radius || (card.shot && !card.buildingsOnly ? card.range + card.r : 0.9);
     c.beginPath(); c.ellipse(x, y, r * v.tx, r * v.ty, 0, 0, 7); c.fill(); c.stroke();
-    if (card.type !== 'spell') { c.globalAlpha = 0.75; if (!TW.sprites.draw(c, g.card, x, y, v.tx * 1.1, { side: 0, look: -Math.PI / 2 })) TW.art.figure(c, g.card, x, y - (card.air ? v.tx : 0), v.tx * 1.1, { side: 0, time: clock }); c.globalAlpha = 1; }
+    if (card.type !== 'spell') { c.globalAlpha = 0.75; if (!TW.sprites.draw(c, g.card, x, y - (card.air ? v.tx * 1.5 : 0), v.tx, { side: 0, look: -Math.PI / 2 })) TW.art.figure(c, g.card, x, y - (card.air ? v.tx : 0), v.tx * 1.1, { side: 0, time: clock }); c.globalAlpha = 1; }
   }
 
   function draw(m, k, dt, ghost) {
@@ -152,7 +161,7 @@
     for (const p of m.spells) {
       const x = v.x(p.x), y = v.y(p.y), q = 1 - p.left / p.total;
       c.strokeStyle = TEAM[p.side].main; c.lineWidth = 2.5; c.fillStyle = TEAM[p.side].main + '30'; c.beginPath(); c.ellipse(x, y, p.radius * v.tx, p.radius * v.ty, 0, 0, 7); c.fill(); c.stroke();
-      if (p.card === 'fireball') TW.art.figure(c, 'fireball', x - (1 - q) * 5 * v.tx, y - (1 - q) * 15 * v.ty, v.tx * 1.5, { side: p.side });
+      if (p.card === 'fireball') { const px = x - (1 - q) * 5 * v.tx, py = y - (1 - q) * 15 * v.ty; if (!TW.sprites.picture(c, 'fireball', px - v.tx * 0.4, py - v.tx * 0.6, v.tx * 2.6)) TW.art.figure(c, 'fireball', px, py, v.tx * 1.5, { side: p.side }); }
       if (p.card !== 'arrowrain') continue;
       c.strokeStyle = '#7a4a22'; for (let i = 0; i < 18; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 18) * p.radius, up = (1 - q) * 14 + (i % 4) * 0.4; if (q < 0.35) break; c.beginPath(); c.moveTo(x + Math.cos(a) * r * v.tx, y + (Math.sin(a) * r - up) * v.ty); c.lineTo(x + Math.cos(a) * r * v.tx, y + (Math.sin(a) * r - up - 0.9) * v.ty); c.stroke(); }
     }
@@ -167,8 +176,8 @@
     effects(dt, false);
     for (const e of m.entities) {
       const x = v.x(e.px + (e.x - e.px) * k), y = v.y(e.py + (e.y - e.py) * k);
-      if (e.kind === 'tower') { if (e.tower === 'side' || !e.asleep) bar(x, e.side ? y - v.tx * (e.tower === 'king' ? 3.6 : 3.3) + 6 : y + v.ty * 1.15, v.tx * 2.5, e.hp / e.maxHp, e.side, String(Math.ceil(e.hp))); }
-      else if (e.hp < e.maxHp && e.deploy <= 0) bar(x, y - v.tx * (e.card === 'bear' ? 2.6 : e.card === 'boar' || e.card === 'wizard' ? 2.4 : e.card === 'burrow' ? 2.1 : e.card === 'owl' ? 3.4 : e.kind === 'building' ? 3 : e.air ? 2.7 : e.r < 0.4 ? 1.2 : 2), v.tx * (e.r > 0.7 ? 1.6 : 1), e.hp / e.maxHp, e.side);
+      if (e.kind === 'tower') { if (e.tower === 'side' || !e.asleep) bar(x, e.side && e.tower === 'side' ? Math.max(4, y - v.tx * 3.75) : y + v.ty * (e.tower === 'king' ? 1.5 : 1.15), v.tx * 2.5, e.hp / e.maxHp, e.side, String(Math.ceil(e.hp))); }
+      else if (e.hp < e.maxHp && e.deploy <= 0) bar(x, y - v.tx * (e.card === 'bear' ? 2.6 : e.card === 'boar' || e.card === 'wizard' ? 2.4 : e.card === 'burrow' ? 1.75 : e.card === 'owl' ? 3.4 : e.kind === 'building' ? 3 : e.air ? 2.7 : e.r < 0.4 ? 1.2 : 2), v.tx * (e.r > 0.7 ? 1.6 : 1), e.hp / e.maxHp, e.side);
     }
     if (banner && (banner.age += dt) < 2.2) {
       const q = Math.min(1, banner.age * 5, (2.2 - banner.age) * 4), size = Math.min(34, innerWidth / 13);

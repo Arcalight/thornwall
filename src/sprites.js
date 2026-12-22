@@ -2,24 +2,37 @@
    or whose sheet has not loaded yet, falls back to its stand-in from art.js. */
 (function () {
   const TW = (window.Thornwall = window.Thornwall || {});
-  const TEAMS = ['blue', 'red'], images = {}, waiting = [];
-  const load = (name) => {
-    const im = new Image();
-    im.onload = () => { im.ready = true; waiting.forEach((fn) => fn()); };
+  const TEAMS = ['blue', 'red'], images = {}, waiting = [], data = TW.spriteData || {};
+  function load(name) {
+    if (images[name]) return;
+    const im = (images[name] = new Image());
+    im.onload = () => { im.ready = true; waiting.forEach((fn) => fn(name)); };
     im.src = 'sprites/' + name + '.webp';
-    images[name] = im;
-  };
-  for (const id in TW.spriteData) for (const part of [...TEAMS, 'card']) load(id + '-' + part);
+  }
+  for (const id of TW.pool) load(id + '-card');
 
-  /* Draws with the feet at x,y; `scale` is pixels per tile. `o`: { side, look (radians, down = +90 degrees), walk (cycles), strike (frame or undefined) }.
+  /* Sheets are large once unpacked, so only those of the two Decks about to meet are kept.
+     `keepOld` leaves the current ones too, for the Battle still on show behind the result. */
+  function prepare(decks, keepOld) {
+    const keep = new Set();
+    decks.forEach((deck, side) => {
+      const ids = deck.concat('sidetower', 'kingtower', deck.includes('burrow') ? 'rabbit' : []);
+      for (const id of ids) if (data[id]) keep.add(id + '-' + TEAMS[side]);
+    });
+    if (!keepOld) for (const name in images) if (!name.endsWith('-card') && !keep.has(name)) delete images[name];
+    keep.forEach(load);
+  }
+
+  /* Draws with the feet at x,y; `scale` is pixels per tile. `o`: { side, look (radians, down = +90 degrees), walk (cycles, or undefined when still), strike (frame), breath }.
      Returns false when there is nothing to draw yet. */
   function draw(c, id, x, y, scale, o) {
-    const d = TW.spriteData[id], im = d && images[id + '-' + TEAMS[o.side || 0]];
+    const d = data[id], im = d && images[id + '-' + TEAMS[o.side || 0]];
     if (!im || !im.ready) return false;
-    const look = o.look === undefined ? Math.PI / 2 : o.look, right = Math.cos(look) >= -0.001;
+    const look = o.look === undefined ? Math.PI / 2 : o.look, right = d.rows === 1 || Math.cos(look) >= -0.001;
     const turn = Math.acos(Math.max(-1, Math.min(1, Math.sin(look)))); // 0 = facing us, PI = facing away
-    const row = Math.round(turn / (Math.PI / 4));
-    const col = o.walk === undefined ? d.walk + (o.strike || 0) : Math.floor((((o.walk % 1) + 1) % 1) * d.walk) % d.walk;
+    const row = d.rows === 1 ? 0 : Math.round(turn / (Math.PI / 4));
+    const walking = d.walk && (o.walk !== undefined || !d.strike);
+    const col = walking ? Math.floor(((((o.walk || 0) % 1) + 1) % 1) * d.walk) % d.walk : d.walk + (o.strike || 0);
     const k = scale / d.tile;
     c.save();
     c.translate(x, y);
@@ -29,12 +42,25 @@
     return true;
   }
 
-  /* Fills the lower part of a Card picture. Returns false when there is no portrait yet. */
-  function portrait(c, id, w, h) {
+  /* Draws a Card's picture `size` wide or high (whichever is larger), centred on x,y. */
+  function picture(c, id, x, y, size) {
     const im = images[id + '-card'];
     if (!im || !im.ready) return false;
-    const k = Math.min((w * 0.98) / im.width, (h * 0.86) / im.height);
-    c.drawImage(im, (w - im.width * k) / 2, h * 0.97 - im.height * k, im.width * k, im.height * k);
+    const k = size / Math.max(im.width, im.height);
+    c.drawImage(im, x - (im.width * k) / 2, y - (im.height * k) / 2, im.width * k, im.height * k);
+    return true;
+  }
+
+  /* Fills a Card face, with one figure for each fighter it puts down. Returns false when there is no picture yet. */
+  const GROUPS = { 1: [[0.5, 0.98, 0.96, 0.86]], 2: [[0.3, 0.76, 0.62, 0.56], [0.62, 0.98, 0.76, 0.68]], 3: [[0.3, 0.52, 0.6, 0.42], [0.7, 0.68, 0.6, 0.42], [0.42, 0.98, 0.72, 0.5]] };
+  function portrait(c, id, w, h) {
+    const im = images[id + '-card'], card = TW.cards[id];
+    if (!im || !im.ready) return false;
+    if (card.type === 'spell') return picture(c, id, w / 2, h * 0.5, Math.min(w * 0.94, h * 0.86));
+    for (const [x, y, wide, high] of GROUPS[Math.min(3, card.count)]) {
+      const k = Math.min((w * wide) / im.width, (h * high) / im.height);
+      c.drawImage(im, w * x - (im.width * k) / 2, h * y - im.height * k, im.width * k, im.height * k);
+    }
     return true;
   }
 
@@ -44,5 +70,5 @@
     return ready && cooldown > 0 && cooldown < 0.4 ? (cooldown > 0.22 ? 1 : 2) : 0;
   }
 
-  TW.sprites = { draw, portrait, strikeFrame, has: (id) => !!(TW.spriteData && TW.spriteData[id]), onLoad: (fn) => waiting.push(fn) };
+  TW.sprites = { prepare, draw, picture, portrait, strikeFrame, data, onLoad: (fn) => waiting.push(fn) };
 })();

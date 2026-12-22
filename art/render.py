@@ -1,7 +1,8 @@
 """Renders a character to the game: a sprite sheet per team, a Card portrait and the numbers the game needs.
 
     pip install bpy pillow        (Blender as a Python module; tested with 5.3)
-    python art/render.py bear
+    python art/render.py              (everything: about half an hour)
+    python art/render.py bear owl     (only these)
 
 A sheet has one row per direction (facing the camera, then turning to its left up to fully away) and one column per
 frame: the walk, then the strike. The game mirrors the rows for the other three directions.
@@ -17,14 +18,16 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bpy
-from PIL import Image, ImageChops, ImageFilter
+from PIL import Image, ImageFilter
 import kit
 
 OUT, DATA = os.path.join(HERE, '..', 'sprites'), os.path.join(HERE, '..', 'src', 'sprite-data.js')
 TEAMS = {'blue': {'main': '#2f7bff', 'dark': '#1f56c4', 'light': '#a9d0ff'}, 'red': {'main': '#ee2f3a', 'dark': '#a81f35', 'light': '#ffc2ba'}}
-TILE, SPAN, LIFT, ELEVATION = 56, 3.6, 1.05, 38  # pixels per tile, tiles across a frame, what the camera looks at
+TILE, ELEVATION = 56, 38  # pixels per tile
+# A character module may set SCALE (its size in the game), TURNS, LOOP (cycles a second of a walk that never stops)
+# and CARD (False: no portrait). One with a 'turn' joint turns only that part.
 TURNS = (0, 45, 90, 135, 180)
-
+CAST = ['bear', 'knight', 'archers', 'sparrows', 'hedgehogs', 'fox', 'watchtower', 'wizard', 'boar', 'owl', 'badger', 'catapult', 'burrow', 'rabbit', 'sidetower', 'kingtower']
 
 def shot(scene, path):
     scene.render.filepath = path
@@ -41,38 +44,43 @@ def outline(im, width):
     return back
 
 
-def main(name):
+def picture(name, draw):
+    scene = kit.stage(420, 2.9, 0.95, ELEVATION)
+    draw()
+    card = outline(shot(scene, os.path.join(tempfile.mkdtemp(), 'f.png')), 3)
+    card.crop(card.getbbox()).save(os.path.join(OUT, name + '-card.webp'), quality=84, method=6)
+
+
+def character(name):
+    """Renders one character and returns the numbers the game needs to draw it."""
     model = importlib.import_module(name)
-    os.makedirs(OUT, exist_ok=True)
     tmp = os.path.join(tempfile.mkdtemp(), 'f.png')
-    size = round(TILE * SPAN)
+    scale, turns = TILE * getattr(model, 'SCALE', 1), getattr(model, 'TURNS', TURNS)
+    size = round(scale * model.SPAN)
     frames = {}
     for team, colors in TEAMS.items():
-        scene = kit.stage(size, SPAN, LIFT, ELEVATION)
+        scene = kit.stage(size, model.SPAN, model.LIFT, ELEVATION)
         joints = model.build(colors)
+        facing = joints.get('turn') or joints['root']
         frames[team] = []
-        for turn in TURNS:
+        for turn in turns:
             row = []
             for action, count in (('walk', model.WALK), ('strike', model.STRIKE)):
                 for i in range(count):
                     model.pose(joints, action, i)
-                    joints['root'].rotation_euler.z = math.radians(turn)
+                    facing.rotation_euler.z = math.radians(turn)
                     row.append(outline(shot(scene, tmp), 1.2))
             frames[team].append(row)
-        if team == 'blue':
-            scene.render.resolution_x = scene.render.resolution_y = 420
-            scene.camera.data.ortho_scale = 2.75
-            model.pose(joints, *model.PORTRAIT[:2])
-            joints['root'].rotation_euler.z = math.radians(model.PORTRAIT[2])
+        if team == 'blue' and getattr(model, 'CARD', True):
+            action, i, turn = model.PORTRAIT
+            scene.render.resolution_x = scene.render.resolution_y = 560
+            model.pose(joints, action, i)
+            facing.rotation_euler.z = math.radians(turn)
             card = outline(shot(scene, tmp), 3)
-            card.crop(card.getbbox()).save(os.path.join(OUT, name + '-card.webp'), quality=88, method=6)
+            card.crop(card.getbbox()).save(os.path.join(OUT, name + '-card.webp'), quality=84, method=6)
     # trim every frame to the same box
-    box = None
-    for rows in frames.values():
-        for row in rows:
-            for im in row:
-                b = im.getbbox()
-                box = b if not box else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    boxes = [im.getbbox() for rows in frames.values() for row in rows for im in row]
+    box = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
     w, h = box[2] - box[0], box[3] - box[1]
     for team, rows in frames.items():
         sheet = Image.new('RGBA', (w * len(rows[0]), h * len(rows)))
@@ -80,14 +88,29 @@ def main(name):
             for x, im in enumerate(row):
                 sheet.paste(im.crop(box), (x * w, y * h))
         sheet.save(os.path.join(OUT, f'{name}-{team}.webp'), quality=78, alpha_quality=60, method=6)
-    foot = size / 2 + LIFT * math.cos(math.radians(ELEVATION)) * TILE
-    data = {}
-    if os.path.exists(DATA):
-        data = json.loads(re.search(r'spriteData = (\{.*\});', open(DATA).read(), re.S).group(1))
-    data[name] = {'w': w, 'h': h, 'footX': round(size / 2 - box[0], 1), 'footY': round(foot - box[1], 1), 'tile': TILE, 'walk': model.WALK, 'strike': model.STRIKE, 'stride': model.STRIDE}
-    with open(DATA, 'w', newline='\n') as f:
-        f.write('/* Written by art/render.py. Do not edit by hand. */\n(window.Thornwall = window.Thornwall || {}).spriteData = ' + json.dumps(data, indent=2) + ';\n')
-    print('frame', w, h, 'saved', name)
+    foot = size / 2 + model.LIFT * math.cos(math.radians(ELEVATION)) * scale
+    data = {'w': w, 'h': h, 'footX': round(size / 2 - box[0], 1), 'footY': round(foot - box[1], 1), 'tile': TILE,
+            'rows': len(turns), 'walk': model.WALK, 'strike': model.STRIKE, 'stride': model.STRIDE}
+    if hasattr(model, 'LOOP'):
+        data['loop'] = model.LOOP
+    print('rendered', name, w, h, flush=True)
+    return name, data
 
 
-main(sys.argv[1])
+def main(names):
+    import spells
+    os.makedirs(OUT, exist_ok=True)
+    for name in names or spells.PICTURES:
+        if name in spells.PICTURES:
+            picture(name, spells.PICTURES[name])
+    for name in [n for n in names or CAST if n not in spells.PICTURES]:
+        numbers, data = character(name)[1], {}
+        if os.path.exists(DATA): # read afresh each time, so several of these can run side by side
+            data = json.loads(re.search(r'spriteData = (\{.*\});', open(DATA).read(), re.S).group(1))
+        data[name] = numbers
+        with open(DATA, 'w', newline='\n') as f:
+            rows = ',\n'.join('  ' + json.dumps(k) + ': ' + json.dumps(data[k]) for k in CAST if k in data)
+            f.write('/* Written by art/render.py. Do not edit by hand. */\n(window.Thornwall = window.Thornwall || {}).spriteData = {\n' + rows + '\n};\n')
+
+
+main(sys.argv[1:])

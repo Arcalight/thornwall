@@ -20,7 +20,9 @@
     b.onclick = () => { TW.sound.play('tap'); onclick(b); };
     return b;
   }
+  let foeDeck = TW.opponent.deck(Math.random); // drawn before the Battle so its pictures are ready in time
   function paintDeck() {
+    TW.sprites.prepare([deck, foeDeck]);
     $('deck').replaceChildren(...deck.map((id) => mini(id, () => describe($('about'), id))));
     const spare = TW.pool.filter((id) => !deck.includes(id));
     for (const [box, ids] of [['chosen', deck], ['spare', spare]]) $(box).replaceChildren(...ids.map((id) => { const b = mini(id, () => pick(id)); b.classList.toggle('picked', id === picked); b.setAttribute('aria-pressed', id === picked); return b; }));
@@ -41,7 +43,8 @@
   $('edit').onclick = () => { picked = null; $('swap').textContent = SWAP_HINT; paintDeck(); show('decks'); $('decks').scrollTop = 0; };
   $('done').onclick = () => { picked = null; show('menu'); };
   paintDeck();
-  TW.sprites.onLoad(() => { paintDeck(); shown.length = 0; }); // swap stand-in pictures for finished ones
+  let repaint = 0;
+  TW.sprites.onLoad((name) => { if (!name.endsWith('-card')) return; clearTimeout(repaint); repaint = setTimeout(() => { paintDeck(); shown.length = 0; }, 30); }); // swap stand-in pictures for finished ones
   document.querySelectorAll('[data-level]').forEach((b) => (b.onclick = () => start(b.dataset.level)));
   $('again').onclick = () => start(level);
   $('home').onclick = $('quit').onclick = () => { match = null; running = false; show('menu'); };
@@ -59,7 +62,8 @@
 
   function start(chosen) {
     level = chosen;
-    match = B.create({ seed: (Math.random() * 1e9) | 0, decks: [deck, TW.opponent.deck(Math.random)] });
+    TW.sprites.prepare([deck, foeDeck]);
+    match = B.create({ seed: (Math.random() * 1e9) | 0, decks: [deck, foeDeck] });
     foe = TW.opponent.create({ level, seed: (Math.random() * 1e9) | 0 });
     held = null; spare = 0; last = 0; shown.length = 0;
     S.reset(); show(null); S.layout(); running = true;
@@ -179,6 +183,7 @@
       tiebreak: won ? 'Their weakest Tower had less health than yours.' : 'Your weakest Tower had less health than theirs.',
     }[match.reason];
     show('result');
+    foeDeck = TW.opponent.deck(Math.random); TW.sprites.prepare([deck, foeDeck], true);
   }
   function frame(now) {
     requestAnimationFrame(frame);

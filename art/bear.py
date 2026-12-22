@@ -90,6 +90,7 @@ def rest(J):
 
 
 WALK, STRIKE = 8, 8
+SPAN, LIFT = 3.6, 1.05
 STRIDE = 0.9  # tiles covered by one walk cycle
 PORTRAIT = ('strike', 1, 18)  # action, frame, turn for the Card
 
