@@ -1,0 +1,144 @@
+/* Draws a Battle: ground, Towers, Troops, shots, effects and the placement preview. */
+(function () {
+  const TW = (window.Thornwall = window.Thornwall || {});
+  const { W, H, BANK_BOT } = TW.battle, { TEAM, INK } = TW.art;
+  const canvas = document.getElementById('field'), c = canvas.getContext('2d');
+  const backdrop = document.createElement('canvas');
+  const v = { tx: 20, ty: 16, left: 0, top: 0, x: (t) => v.left + t * v.tx, y: (t) => v.top + t * v.ty };
+  let dpr = 1, fx = [], shake = 0, banner = null, clock = 0;
+
+  function layout() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const w = innerWidth, h = innerHeight, bottom = document.getElementById('panel').getBoundingClientRect().top;
+    const head = document.getElementById('hud').getBoundingClientRect().top, room = bottom - head;
+    for (const k of [canvas, backdrop]) { k.width = Math.round(w * dpr); k.height = Math.round(h * dpr); }
+    v.tx = Math.min(w / (W + 0.5), room / ((H + 2.6) * 0.72));
+    v.ty = Math.min(v.tx * 0.9, room / (H + 2.6));
+    v.left = (w - W * v.tx) / 2;
+    v.top = head + (room - (H + 2.6) * v.ty) / 2 + 2.1 * v.ty; // headroom for the far King Tower
+    const b = backdrop.getContext('2d');
+    b.setTransform(dpr, 0, 0, dpr, 0, 0);
+    TW.art.ground(b, v, w, h);
+  }
+
+  const toTile = (px, py) => ({ x: (px - v.left) / v.tx, y: (py - v.top) / v.ty });
+  const puff = (x, y, n, color, power, size) => { for (let i = 0; i < n; i++) { const a = Math.random() * 7, s = power * (0.4 + Math.random()); fx.push({ kind: 'bit', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7 - power * 0.5, life: 0.35 + Math.random() * 0.4, age: 0, color, size: size * (0.6 + Math.random() * 0.7) }); } };
+
+  function react(e) {
+    if (e.type === 'hit') puff(e.x, e.y - 0.5, e.heavy ? 6 : 2, '#fff6cf', e.heavy ? 3 : 2, 0.13);
+    else if (e.type === 'play' && TW.cards[e.card].type !== 'spell') puff(e.x, e.y, 9, '#e9dcb0', 2.6, 0.24);
+    else if (e.type === 'death') {
+      if (e.kind === 'troop') puff(e.x, e.y - 0.4, 7, '#ffffff', 2.2, 0.22);
+      else { puff(e.x, e.y - 0.8, e.kind === 'tower' ? 40 : 16, '#b8b3c6', 5, 0.34); puff(e.x, e.y - 0.8, 14, TEAM[e.side].main, 5, 0.26); }
+      if (e.kind === 'tower') { shake = 0.5; fx.push({ kind: 'rubble', x: e.x, y: e.y, age: 0, life: 1e9 }); }
+    } else if (e.type === 'spellHit') {
+      fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.radius, age: 0, life: 0.35 });
+      for (let i = 0; i < 26; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * e.radius; fx.push({ kind: 'stuck', x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, age: 0, life: 0.7 + Math.random() * 0.4 }); }
+    } else if (e.type === 'over') banner = null;
+    else if (e.type === 'double') say('Double Elixir!');
+    else if (e.type === 'overtime') say('Overtime! Next Tower wins');
+  }
+  const say = (text) => { banner = { text, age: 0 }; };
+  function reset() { fx = []; shake = 0; banner = null; }
+
+  const shadow = (x, y, r, a) => { c.fillStyle = 'rgba(30,50,25,' + (a || 0.28) + ')'; c.beginPath(); c.ellipse(v.x(x), v.y(y), r * v.tx, r * v.tx * 0.55, 0, 0, 7); c.fill(); };
+
+  function bar(x, y, w, frac, side, label) {
+    const h = label ? 7 : 5;
+    c.fillStyle = INK; c.beginPath(); c.roundRect(x - w / 2 - 1.5, y - 1.5, w + 3, h + 3, 3); c.fill();
+    c.fillStyle = TEAM[side].main; c.beginPath(); c.roundRect(x - w / 2, y, Math.max(1, w * frac), h, 2); c.fill();
+    if (!label) return;
+    c.font = '800 ' + Math.max(10, v.tx * 0.55) + 'px ui-rounded, system-ui'; c.textAlign = 'center';
+    c.lineWidth = 3; c.strokeStyle = INK; c.strokeText(label, x, y + h - 0.5); c.fillStyle = '#fff'; c.fillText(label, x, y + h - 0.5);
+  }
+
+  function thing(e, k, m) {
+    const x = e.px + (e.x - e.px) * k, y = e.py + (e.y - e.py) * k, sx = v.x(x), sy = v.y(y);
+    const flash = m.t - e.hurt < 0.09;
+    if (e.kind === 'tower') {
+      shadow(x, y + 0.3, e.r * 1.25);
+      if (flash) c.filter = 'brightness(1.35)';
+      TW.art.tower(c, e, sx, sy + v.ty * 0.5, v.tx, clock);
+      c.filter = 'none';
+      return;
+    }
+    const lift = e.air ? 1.5 + Math.sin(clock * 5 + e.id) * 0.12 : 0, landing = e.deploy > 0 ? e.deploy : 0;
+    shadow(x, y, e.r * 1.1, e.air ? 0.18 : 0.28);
+    if (e.kind === 'troop' && !e.air) { c.strokeStyle = TEAM[e.side].main; c.lineWidth = 2; c.globalAlpha = 0.8; c.beginPath(); c.ellipse(sx, sy, e.r * v.tx * 1.05, e.r * v.tx * 0.55, 0, 0, 7); c.stroke(); c.globalAlpha = 1; }
+    if (landing) {
+      c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(sx, sy - v.tx * 2.3, 6, -Math.PI / 2, -Math.PI / 2 + (1 - landing) * Math.PI * 2); c.stroke();
+      c.globalAlpha = 0.65;
+    }
+    const drop = Math.max(0, landing - 0.8) * 10;
+    if (flash) c.filter = 'brightness(1.5)';
+    TW.art.figure(c, e.card, sx, sy - (lift + drop) * v.tx, v.tx, { side: e.side, face: e.face, time: clock + e.id, step: e.moving ? clock * 9 * Math.max(0.8, e.speed) + e.id : 0, swing: Math.max(0, 1 - (m.t - e.struck) / 0.3) });
+    c.filter = 'none'; c.globalAlpha = 1;
+  }
+
+  function effects(dt, onGround) {
+    for (const f of fx) {
+      if ((f.kind === 'rubble' || f.kind === 'ring' || f.kind === 'stuck') !== onGround) continue;
+      f.age += dt;
+      const left = 1 - f.age / f.life;
+      if (left <= 0) continue;
+      const x = v.x(f.x), y = v.y(f.y);
+      if (f.kind === 'bit') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 9 * dt; c.globalAlpha = Math.min(1, left * 2); c.fillStyle = f.color; c.beginPath(); c.arc(x, y, f.size * v.tx * (0.5 + left / 2), 0, 7); c.fill(); }
+      else if (f.kind === 'ring') { c.globalAlpha = left; c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.ellipse(x, y, f.r * v.tx * (1.1 - left * 0.3), f.r * v.ty * (1.1 - left * 0.3), 0, 0, 7); c.stroke(); }
+      else if (f.kind === 'stuck') { c.globalAlpha = Math.min(1, left * 2); c.strokeStyle = '#7a4a22'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 3, y - v.tx * 0.6); c.stroke(); }
+      else { const t = v.tx; for (const [a, b, r] of [[-0.8, 0, 0.5], [0.1, -0.3, 0.6], [0.8, 0.15, 0.45], [-0.2, 0.4, 0.42]]) { c.fillStyle = '#a39fb5'; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.roundRect(x + (a - r / 2) * t, y + (b - r / 2) * t, r * t, r * 0.8 * t, 4); c.fill(); c.stroke(); } }
+      c.globalAlpha = 1;
+    }
+    if (!onGround) fx = fx.filter((f) => f.age < f.life);
+  }
+
+  function preview(m, g) {
+    const card = TW.cards[g.card];
+    if (card.type !== 'spell') { // shade where this Card cannot go
+      c.fillStyle = 'rgba(210,40,60,.26)';
+      for (const lane of [0, 1]) { const front = TW.battle.sideTowerUp(m, 1, lane ? 14 : 3) ? BANK_BOT : 11; c.fillRect(v.x(lane * 9), v.y(0), v.tx * 9, v.y(front) - v.y(0)); }
+    }
+    if (g.x === undefined) return;
+    const x = v.x(g.x), y = v.y(g.y);
+    c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.fillStyle = 'rgba(255,255,255,.22)';
+    const r = card.radius || (card.shot ? card.range + card.r : 0.9);
+    c.beginPath(); c.ellipse(x, y, r * v.tx, r * v.ty, 0, 0, 7); c.fill(); c.stroke();
+    if (card.type !== 'spell') { c.globalAlpha = 0.75; TW.art.figure(c, g.card, x, y - (card.air ? v.tx : 0), v.tx * 1.1, { side: 0, time: clock }); c.globalAlpha = 1; }
+  }
+
+  function draw(m, k, dt, ghost) {
+    clock += dt;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(backdrop, 0, 0);
+    shake = Math.max(0, shake - dt);
+    const s = shake * 14;
+    c.setTransform(dpr, 0, 0, dpr, (Math.random() - 0.5) * s * dpr, (Math.random() - 0.5) * s * dpr);
+    c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2; c.lineCap = 'round';
+    for (let i = 0; i < 10; i++) { const x = ((i * 1.9 + clock * 0.5) % 17) + 0.2, y = 15.45 + ((i * 7) % 5) * 0.27; if (TW.battle.BRIDGES.some((b) => Math.abs(x + 0.35 - b) < 1.9)) continue; c.beginPath(); c.moveTo(v.x(x), v.y(y)); c.lineTo(v.x(x + 0.7), v.y(y)); c.stroke(); }
+    effects(dt, true);
+    if (ghost) preview(m, ghost);
+    for (const p of m.spells) {
+      const x = v.x(p.x), y = v.y(p.y), q = 1 - p.left / p.total;
+      c.strokeStyle = TEAM[p.side].main; c.lineWidth = 2.5; c.fillStyle = TEAM[p.side].main + '30'; c.beginPath(); c.ellipse(x, y, p.radius * v.tx, p.radius * v.ty, 0, 0, 7); c.fill(); c.stroke();
+      c.strokeStyle = '#7a4a22'; for (let i = 0; i < 18; i++) { const a = i * 2.4, r = Math.sqrt((i + 0.5) / 18) * p.radius, up = (1 - q) * 14 + (i % 4) * 0.4; if (q < 0.35) break; c.beginPath(); c.moveTo(x + Math.cos(a) * r * v.tx, y + (Math.sin(a) * r - up) * v.ty); c.lineTo(x + Math.cos(a) * r * v.tx, y + (Math.sin(a) * r - up - 0.9) * v.ty); c.stroke(); }
+    }
+    for (const e of m.entities.slice().sort((a, b) => !!a.air - !!b.air || a.y - b.y)) thing(e, k, m);
+    for (const p of m.shots) {
+      const x = v.x(p.px + (p.x - p.px) * k), y = v.y(p.py + (p.y - p.py) * k) - v.tx * 1.1, a = Math.atan2((p.target.y - p.y) * v.ty, (p.target.x - p.x) * v.tx), l = v.tx * 0.38;
+      c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(x - Math.cos(a) * l, y - Math.sin(a) * l); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke();
+      c.strokeStyle = p.kind === 'bolt' ? TEAM[p.side].light : '#ffd79a'; c.lineWidth = 2.5; c.stroke();
+    }
+    effects(dt, false);
+    for (const e of m.entities) {
+      const x = v.x(e.px + (e.x - e.px) * k), y = v.y(e.py + (e.y - e.py) * k);
+      if (e.kind === 'tower') { if (e.tower === 'side' || !e.asleep) bar(x, e.side ? y - v.tx * (e.tower === 'king' ? 3.6 : 3.3) + 6 : y + v.ty * 1.15, v.tx * 2.5, e.hp / e.maxHp, e.side, String(Math.ceil(e.hp))); }
+      else if (e.hp < e.maxHp && e.deploy <= 0) bar(x, y - v.tx * (e.card === 'bear' ? 2.6 : e.kind === 'building' ? 3 : e.air ? 2.7 : e.r < 0.4 ? 1.2 : 2), v.tx * (e.r > 0.7 ? 1.6 : 1), e.hp / e.maxHp, e.side);
+    }
+    if (banner && (banner.age += dt) < 2.2) {
+      const q = Math.min(1, banner.age * 5, (2.2 - banner.age) * 4), size = Math.min(34, innerWidth / 13);
+      c.globalAlpha = q; c.font = '900 ' + size + 'px ui-rounded, system-ui'; c.textAlign = 'center'; c.lineJoin = 'round';
+      c.lineWidth = 8; c.strokeStyle = INK; c.strokeText(banner.text, innerWidth / 2, v.y(13.4)); c.fillStyle = '#ffe27a'; c.fillText(banner.text, innerWidth / 2, v.y(13.4)); c.globalAlpha = 1;
+    }
+  }
+
+  TW.screen = { canvas, layout, draw, react, reset, toTile };
+})();

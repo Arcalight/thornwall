@@ -1,0 +1,326 @@
+/* The rules of a Battle. No DOM, no drawing: the screen reads the state and drains `events`.
+   The Battlefield is 18 x 32 tiles. Side 0 (Player) holds the bottom, side 1 (Opponent) the top. */
+(function () {
+  const TW = (window.Thornwall = window.Thornwall || {});
+  const W = 18, H = 32, BANK_TOP = 15, BANK_BOT = 17;
+  const BRIDGES = [3.5, 14.5], BRIDGE_HALF = 1.3;
+  const DT = 1 / 30;
+  const REGULATION = 180, OVERTIME = 120, DOUBLE_AT = 120;
+  const ELIXIR_MAX = 10, ELIXIR_START = 5, ELIXIR_TIME = 2.8, DEPLOY_TIME = 1, SHOT_SPEED = 11;
+
+  const TOWER = {
+    side: { hp: 1400, dmg: 50, hitTime: 0.8, range: 6, r: 1.4 },
+    king: { hp: 2400, dmg: 60, hitTime: 1, range: 5.5, r: 1.8 },
+  };
+
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const gap = (a, b) => dist(a, b) - a.r - b.r;
+  const alive = (e) => e && e.hp > 0;
+
+  function create({ seed = Date.now(), decks = [TW.starterDeck, TW.starterDeck] } = {}) {
+    const m = {
+      t: 0, phase: 'regulation', winner: null, reason: '', random: rng(seed), nextId: 1,
+      entities: [], shots: [], spells: [], events: [], sides: [],
+    };
+    for (let s = 0; s < 2; s++) {
+      const cycle = decks[s].slice();
+      for (let i = cycle.length - 1; i > 0; i--) {
+        const j = Math.floor(m.random() * (i + 1));
+        [cycle[i], cycle[j]] = [cycle[j], cycle[i]];
+      }
+      m.sides.push({ elixir: ELIXIR_START, hand: cycle.slice(0, 4), queue: cycle.slice(4), towersTaken: 0 });
+      addTower(m, s, 'side', 3.5, 25.5);
+      addTower(m, s, 'side', 14.5, 25.5);
+      addTower(m, s, 'king', 9, 29);
+    }
+    return m;
+  }
+
+  function addTower(m, side, tower, x, y) {
+    const d = TOWER[tower];
+    add(m, { side, kind: 'tower', tower, x, y: side ? H - y : y, r: d.r, hp: d.hp, dmg: d.dmg, hitTime: d.hitTime, range: d.range, sight: d.range, hitsAir: true, shot: 'bolt', asleep: tower === 'king', deploy: 0, speed: 0, mass: 1e9 });
+  }
+
+  function add(m, e) {
+    Object.assign(e, { id: m.nextId++, maxHp: e.hp, px: e.x, py: e.y, cd: 0, target: null, scan: 0, moving: false, struck: -9, hurt: -9, face: e.side ? 1 : -1 });
+    m.entities.push(e);
+    return e;
+  }
+
+  const towersOf = (m, side) => m.entities.filter((e) => e.kind === 'tower' && e.side === side);
+  const sideTowerUp = (m, side, x) => m.entities.some((e) => e.kind === 'tower' && e.tower === 'side' && e.side === side && alive(e) && (e.x < 9) === (x < 9));
+
+  /* May `side` play this Card here? */
+  function canPlace(m, side, cardId, x, y) {
+    if (!(x >= 0 && x <= W && y >= 0 && y <= H)) return false;
+    const c = TW.cards[cardId];
+    if (c.type === 'spell') return true;
+    const depth = side ? H - y : y; // seen from this side's own end: big = home
+    const front = sideTowerUp(m, 1 - side, x) ? BANK_BOT : 11;
+    if (depth < front + 0.2 || depth > H - 0.5) return false;
+    if (depth < BANK_BOT + 0.2 && depth > BANK_TOP - 0.2) return false; // the river itself
+    if (x < 0.5 || x > W - 0.5) return false;
+    const room = c.type === 'building' ? c.r : 0.2;
+    return !m.entities.some((e) => e.kind !== 'troop' && alive(e) && dist(e, { x, y }) < e.r + room);
+  }
+
+  function play(m, side, handIndex, x, y) {
+    const s = m.sides[side], id = s.hand[handIndex], c = TW.cards[id];
+    if (m.phase === 'over' || !c) return { ok: false, why: 'over' };
+    if (s.elixir < c.cost) return { ok: false, why: 'elixir' };
+    if (!canPlace(m, side, id, x, y)) return { ok: false, why: 'place' };
+    s.elixir -= c.cost;
+    s.hand[handIndex] = s.queue.shift();
+    s.queue.push(id);
+    m.events.push({ type: 'play', side, card: id, x, y });
+    if (c.type === 'spell') {
+      m.spells.push({ side, card: id, x, y, radius: c.radius, left: c.delay, total: c.delay });
+      return { ok: true };
+    }
+    for (let i = 0; i < c.count; i++) {
+      const a = (i / c.count) * Math.PI * 2 + (c.count === 2 ? 0 : -Math.PI / 2), spread = c.count > 1 ? 0.5 + c.count * 0.08 : 0;
+      add(m, {
+        side, kind: c.type, card: id, x: clamp(x + Math.cos(a) * spread, 0.5, W - 0.5), y: clamp(y + Math.sin(a) * spread, 0.5, H - 0.5),
+        r: c.r, hp: c.hp, dmg: c.dmg, hitTime: c.hitTime, range: c.range, sight: c.sight, speed: c.speed, mass: c.mass,
+        air: c.air, hitsAir: c.hitsAir, buildingsOnly: c.buildingsOnly, shot: c.shot, life: c.life, deploy: DEPLOY_TIME,
+      });
+    }
+    return { ok: true };
+  }
+
+  function hurt(m, t, amount) {
+    if (!alive(t)) return;
+    t.hp -= amount;
+    t.hurt = m.t;
+    if (t.asleep) wake(m, t);
+    if (t.hp > 0) return;
+    t.hp = 0;
+    m.events.push({ type: 'death', id: t.id, kind: t.kind, tower: t.tower, card: t.card, side: t.side, x: t.x, y: t.y, r: t.r });
+    if (t.kind !== 'tower') return;
+    const foe = m.sides[1 - t.side];
+    if (t.tower === 'king') foe.towersTaken = 3;
+    else {
+      foe.towersTaken++;
+      const king = towersOf(m, t.side).find((e) => e.tower === 'king');
+      if (king && king.asleep) wake(m, king);
+    }
+  }
+  function wake(m, king) {
+    king.asleep = false;
+    king.cd = 1;
+    m.events.push({ type: 'wake', side: king.side, x: king.x, y: king.y });
+  }
+
+  const canHit = (e, t) => alive(t) && t.side !== e.side && t.deploy <= 0 && (!t.air || e.hitsAir) && (!e.buildingsOnly || t.kind !== 'troop');
+
+  function acquire(m, e) {
+    let best = null, bestD = Infinity;
+    for (const t of m.entities) {
+      if (!canHit(e, t)) continue;
+      const d = gap(e, t);
+      if (d <= e.sight && d < bestD) { best = t; bestD = d; }
+    }
+    if (best || e.kind !== 'troop') return best;
+    for (const t of m.entities) { // nothing in sight: march on the nearest Tower
+      if (t.kind !== 'tower' || !canHit(e, t)) continue;
+      const d = dist(e, t);
+      if (d < bestD) { best = t; bestD = d; }
+    }
+    return best;
+  }
+
+  const zone = (y) => (y >= BANK_BOT ? 1 : y <= BANK_TOP ? -1 : 0);
+  const onBridge = (x) => BRIDGES.find((b) => Math.abs(x - b) <= BRIDGE_HALF + 0.01);
+
+  /* Where to walk right now to reach `t`: over a bridge if needed, and round any structure in the way. */
+  function waypoint(m, e, t) {
+    if (e.air) return t;
+    const ze = zone(e.y), zt = zone(t.y);
+    let goal = { x: t.x, y: t.y };
+    if (ze === 0) {
+      const b = onBridge(e.x), same = zt === 0 && onBridge(t.x) === b;
+      if (!same) {
+        const down = zt === 0 ? t.y > e.y : zt > 0;
+        goal = { x: e.x, y: down ? BANK_BOT + 0.3 : BANK_TOP - 0.3 };
+      }
+    } else if (ze !== zt) {
+      const cost = (b) => Math.abs(e.x - b) + Math.abs(t.x - b);
+      const b = zt === 0 ? onBridge(t.x) || BRIDGES[0] : cost(BRIDGES[0]) <= cost(BRIDGES[1]) ? BRIDGES[0] : BRIDGES[1];
+      const x = clamp(e.x, b - BRIDGE_HALF + 0.3, b + BRIDGE_HALF - 0.3), bank = ze > 0 ? BANK_BOT : BANK_TOP;
+      const lined = Math.abs(e.x - x) < 0.35;
+      goal = { x, y: lined ? (ze > 0 ? BANK_TOP - 0.3 : BANK_BOT + 0.3) : bank + ze * 0.2 };
+    }
+    const dx = goal.x - e.x, dy = goal.y - e.y, len = Math.hypot(dx, dy);
+    if (len < 0.01) return goal;
+    const ux = dx / len, uy = dy / len;
+    let first = null, firstAlong = Infinity;
+    for (const o of m.entities) {
+      if (o.kind === 'troop' || !alive(o) || o === t) continue;
+      const ox = o.x - e.x, oy = o.y - e.y, along = ox * ux + oy * uy, across = ox * -uy + oy * ux;
+      if (along <= 0 || along > Math.min(len, 3.5) || Math.abs(across) >= o.r + e.r) continue;
+      if (along < firstAlong) { firstAlong = along; first = { o, across }; }
+    }
+    if (!first) return goal;
+    const { o, across } = first;
+    let dir = across > 0 ? -1 : 1; // pass on the side we are already on
+    if (Math.abs(across) < 0.15) dir = (9 - o.x) * -uy >= 0 ? 1 : -1; // dead ahead: pass on the inside
+    const reach = o.r + e.r + 0.25;
+    return { x: o.x - uy * reach * dir, y: o.y + ux * reach * dir };
+  }
+
+  function act(m, e) {
+    if (e.deploy > 0) { e.deploy -= DT; return; }
+    e.cd = Math.max(0, e.cd - DT);
+    e.moving = false;
+    if (e.life) {
+      e.hp -= (e.maxHp / e.life) * DT;
+      if (e.hp <= 0) { e.hp = 1; hurt(m, e, 1); return; }
+    }
+    if (e.asleep) return;
+    e.scan -= DT;
+    const t = e.target, inReach = canHit(e, t || {}) && gap(e, t) <= e.range;
+    if (!inReach && (e.scan <= 0 || !canHit(e, t || {}))) {
+      e.target = acquire(m, e);
+      e.scan = 0.3;
+    }
+    const foe = e.target;
+    if (!foe) return;
+    if (gap(e, foe) <= e.range) {
+      if (Math.abs(foe.x - e.x) > 0.1) e.face = foe.x > e.x ? 1 : -1;
+      if (e.cd > 0) return;
+      e.cd = e.hitTime;
+      e.struck = m.t;
+      if (e.shot) {
+        m.shots.push({ side: e.side, kind: e.shot, x: e.x, y: e.y, px: e.x, py: e.y, target: foe, dmg: e.dmg });
+        m.events.push({ type: 'shoot', kind: e.shot, x: e.x, y: e.y });
+      } else {
+        hurt(m, foe, e.dmg);
+        m.events.push({ type: 'hit', x: foe.x, y: foe.y, heavy: e.dmg > 100 });
+      }
+      return;
+    }
+    if (!e.speed) return;
+    const g = waypoint(m, e, foe), dx = g.x - e.x, dy = g.y - e.y, len = Math.hypot(dx, dy);
+    if (len < 0.001) return;
+    const step = Math.min(len, e.speed * DT);
+    e.x += (dx / len) * step;
+    e.y += (dy / len) * step;
+    e.moving = true;
+    e.cd = Math.max(e.cd, 0.3); // a short wind-up after arriving
+    if (Math.abs(dx / len) > 0.25) e.face = dx > 0 ? 1 : -1;
+  }
+
+  function separate(m) {
+    const es = m.entities;
+    for (let i = 0; i < es.length; i++) for (let j = i + 1; j < es.length; j++) {
+      const a = es[i], b = es[j];
+      if ((a.kind !== 'troop' && b.kind !== 'troop') || !!a.air !== !!b.air) continue;
+      let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      const over = a.r + b.r - d;
+      if (over <= 0) continue;
+      if (d < 0.001) { dx = 0.7; dy = 0.7; d = 1; }
+      const fixed = a.kind !== 'troop' || b.kind !== 'troop', push = over * (fixed ? 1 : 0.4);
+      const wa = a.kind !== 'troop' ? 0 : b.kind !== 'troop' ? 1 : b.mass / (a.mass + b.mass), wb = b.kind !== 'troop' ? 0 : 1 - wa;
+      a.x -= (dx / d) * push * wa; a.y -= (dy / d) * push * wa;
+      b.x += (dx / d) * push * wb; b.y += (dy / d) * push * wb;
+      if (a.side !== b.side && !fixed) { // rivals meeting head-on slide past each other, each to its own right
+        const slip = 0.6 * DT;
+        if (a.moving) { a.x -= (dy / d) * slip; a.y += (dx / d) * slip; }
+        if (b.moving) { b.x += (dy / d) * slip; b.y -= (dx / d) * slip; }
+      }
+    }
+    for (const e of es) {
+      if (e.kind !== 'troop') continue;
+      e.x = clamp(e.x, e.r, W - e.r);
+      e.y = clamp(e.y, e.r, H - e.r);
+      if (e.air || zone(e.y) !== 0 || onBridge(e.x) !== undefined) continue;
+      const beside = BRIDGES.find((b) => Math.abs(e.x - b) < BRIDGE_HALF + 0.5);
+      if (beside !== undefined) e.x = clamp(e.x, beside - BRIDGE_HALF, beside + BRIDGE_HALF); // clipped a corner: stay on
+      else if (e.py >= BANK_BOT) e.y = BANK_BOT;
+      else if (e.py <= BANK_TOP) e.y = BANK_TOP;
+      else {
+        const b = Math.abs(e.x - BRIDGES[0]) < Math.abs(e.x - BRIDGES[1]) ? BRIDGES[0] : BRIDGES[1];
+        e.x = clamp(e.x, b - BRIDGE_HALF, b + BRIDGE_HALF);
+      }
+    }
+  }
+
+  const elixirRate = (m) => (m.t >= DOUBLE_AT ? 2 : 1);
+
+  function step(m) {
+    if (m.phase === 'over') return;
+    const wasSingle = elixirRate(m) === 1;
+    m.t += DT;
+    if (wasSingle && elixirRate(m) === 2) m.events.push({ type: 'double' });
+    for (const s of m.sides) s.elixir = Math.min(ELIXIR_MAX, s.elixir + (DT / ELIXIR_TIME) * elixirRate(m));
+
+    for (const e of m.entities) { e.px = e.x; e.py = e.y; }
+    for (const e of m.entities) if (alive(e)) act(m, e);
+    for (const p of m.shots) {
+      p.px = p.x; p.py = p.y;
+      const d = dist(p, p.target), s = SHOT_SPEED * DT;
+      if (d <= s + 0.2) { p.done = true; hurt(m, p.target, p.dmg); m.events.push({ type: 'hit', x: p.target.x, y: p.target.y }); }
+      else { p.x += ((p.target.x - p.x) / d) * s; p.y += ((p.target.y - p.y) / d) * s; }
+    }
+    m.shots = m.shots.filter((p) => !p.done && alive(p.target));
+    for (const s of m.spells) {
+      s.left -= DT;
+      if (s.left > 0) continue;
+      const c = TW.cards[s.card];
+      for (const e of m.entities) if (e.side !== s.side && alive(e) && dist(e, s) <= s.radius + e.r) hurt(m, e, e.kind === 'tower' ? c.towerDmg : c.dmg);
+      m.events.push({ type: 'spellHit', card: s.card, x: s.x, y: s.y, radius: s.radius });
+    }
+    m.spells = m.spells.filter((s) => s.left > 0);
+    m.entities = m.entities.filter((e) => alive(e));
+    separate(m);
+    judge(m);
+  }
+
+  function judge(m) {
+    const [a, b] = m.sides.map((s) => s.towersTaken);
+    const kings = [0, 1].map((s) => towersOf(m, s).some((e) => e.tower === 'king'));
+    if (!kings[0] || !kings[1]) return finish(m, kings[0] ? 0 : kings[1] ? 1 : null, 'king');
+    if (m.phase === 'regulation' && m.t >= REGULATION) {
+      if (a !== b) return finish(m, a > b ? 0 : 1, 'towers');
+      m.phase = 'overtime';
+      m.events.push({ type: 'overtime' });
+    } else if (m.phase === 'overtime') {
+      if (a !== b) return finish(m, a > b ? 0 : 1, 'overtime');
+      if (m.t >= REGULATION + OVERTIME) {
+        const [x, y] = [0, 1].map((s) => Math.ceil(Math.min(...towersOf(m, s).map((e) => e.hp))));
+        finish(m, x === y ? null : x > y ? 0 : 1, 'tiebreak');
+      }
+    }
+  }
+  function finish(m, winner, reason) {
+    m.phase = 'over';
+    m.winner = winner;
+    m.reason = reason;
+    m.events.push({ type: 'over', winner, reason });
+  }
+
+  const timeLeft = (m) => Math.max(0, (m.phase === 'regulation' ? REGULATION : REGULATION + OVERTIME) - m.t);
+
+  /* Everything one side may fairly know, turned so that side always sits at the bottom. */
+  function viewFor(m, side) {
+    const fx = (x) => (side ? W - x : x), fy = (y) => (side ? H - y : y);
+    return {
+      t: m.t, elixir: m.sides[side].elixir, hand: m.sides[side].hand.slice(), rate: elixirRate(m),
+      entities: m.entities.map((e) => ({ id: e.id, mine: e.side === side, kind: e.kind, tower: e.tower, card: e.card, x: fx(e.x), y: fy(e.y), hp: e.hp, maxHp: e.maxHp, air: !!e.air, buildingsOnly: !!e.buildingsOnly, speed: e.speed })),
+      canPlace: (card, x, y) => canPlace(m, side, card, fx(x), fy(y)),
+      toBattle: (x, y) => ({ x: fx(x), y: fy(y) }),
+    };
+  }
+
+  TW.battle = { W, H, BANK_TOP, BANK_BOT, BRIDGES, BRIDGE_HALF, DT, ELIXIR_MAX, create, step, play, canPlace, sideTowerUp, elixirRate, timeLeft, viewFor, rng };
+})();

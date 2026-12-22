@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Thornwall</title>
+<meta name="description" content="A real-time card battler for your phone.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Thornwall">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#24512f">
+<link rel="stylesheet" href="styles/app.css">
+</head>
+<body>
+<canvas id="field" aria-label="Battlefield"></canvas>
+
+<div id="hud">
+  <button id="pause" class="chip" aria-label="Pause">II</button>
+  <div class="chip score" aria-label="Towers destroyed"><b id="mine" class="blue">0</b><small>Towers</small><b id="theirs" class="red">0</b></div>
+  <div id="clock" class="chip"><small id="phase">Time left</small><b id="time">3:00</b></div>
+</div>
+
+<div id="panel">
+  <div id="hand">
+    <div id="next"><small>Next</small><canvas></canvas></div>
+    <button class="slot"><canvas></canvas><i></i><span></span></button>
+    <button class="slot"><canvas></canvas><i></i><span></span></button>
+    <button class="slot"><canvas></canvas><i></i><span></span></button>
+    <button class="slot"><canvas></canvas><i></i><span></span></button>
+  </div>
+  <div id="meter"><div id="track"><div id="fill"></div></div><b id="amount">5</b></div>
+</div>
+
+<section id="menu" class="sheet">
+  <h1>Thornwall</h1>
+  <p class="lead">Topple their towers first.</p>
+  <div class="levels">
+    <button class="big easy" data-level="easy">Easy</button>
+    <button class="big medium" data-level="medium">Medium</button>
+    <button class="big hard" data-level="hard">Hard</button>
+  </div>
+  <div class="deckbox"><h2>Your deck</h2><div id="deck"></div><p id="about">Tap a card to see what it does.</p></div>
+  <p class="how">Drag a card onto your half, or tap a card and then a spot. Each one costs elixir.</p>
+  <button class="plain mute"></button>
+</section>
+
+<section id="paused" class="sheet dim" hidden>
+  <h2>Paused</h2>
+  <button class="big easy" id="resume">Resume</button>
+  <button class="plain mute"></button>
+  <button class="plain" id="quit">Quit battle</button>
+</section>
+
+<section id="result" class="sheet dim" hidden>
+  <h2 id="verdict"></h2>
+  <p id="detail"></p>
+  <button class="big easy" id="again">Play again</button>
+  <button class="plain" id="home">Menu</button>
+</section>
+
+<script src="src/cards.js"></script>
+<script src="src/battle.js"></script>
+<script src="src/opponent.js"></script>
+<script src="src/art.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/screen.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

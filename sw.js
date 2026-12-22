@@ -1,0 +1,27 @@
+/* Service worker: newest version when online, saved copy when offline. Add every new file to SHELL.
+   Other apps share this origin, so only ever touch caches that start with "thornwall-". */
+const CACHE = 'thornwall-shell-v1';
+const SHELL = [
+  './', 'index.html', 'manifest.webmanifest', 'styles/app.css',
+  'src/cards.js', 'src/battle.js', 'src/opponent.js', 'src/art.js', 'src/sound.js', 'src/screen.js', 'src/main.js',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+];
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('thornwall-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const fresh = await fetch(e.request.url, { cache: 'no-cache' });
+      if (fresh.ok) await cache.put(e.request.url, fresh.clone());
+      return fresh;
+    } catch (err) {
+      return (await cache.match(e.request, { ignoreSearch: true })) || Response.error();
+    }
+  })());
+});

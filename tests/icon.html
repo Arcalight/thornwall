@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style><canvas id="k" width="1024" height="1024"></canvas>
+<script src="../src/cards.js"></script><script src="../src/battle.js"></script><script src="../src/art.js"></script>
+<script>
+const c = document.getElementById('k').getContext('2d'), g = c.createRadialGradient(512, 420, 60, 512, 512, 760);
+g.addColorStop(0, '#b6ec78'); g.addColorStop(1, '#2f7a43'); c.fillStyle = g; c.fillRect(0, 0, 1024, 1024);
+Thornwall.art.tower(c, { side: 0, tower: 'king', asleep: false }, 512, 850, 228, 0);
+</script>

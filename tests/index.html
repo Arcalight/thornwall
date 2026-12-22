@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>running</title></head><body><ul id="out"></ul>
+<script>
+let passed = 0, failed = 0;
+const line = (s) => { const li = document.createElement('li'); li.textContent = s; document.getElementById('out').append(li); };
+const info = (s) => line('   ' + s);
+const eq = (a, b) => { if (a !== b) throw Error('expected ' + b + ', got ' + a); };
+const near = (a, b, by) => { if (Math.abs(a - b) > by) throw Error('expected about ' + b + ', got ' + a); };
+const test = (name, fn) => { try { fn(); passed++; line('ok   ' + name); } catch (e) { failed++; line('FAIL ' + name + ': ' + e.message); } };
+window.onerror = (e) => { failed++; line('FAIL script error: ' + e); };
+</script>
+<script src="../src/cards.js"></script><script src="../src/battle.js"></script><script src="../src/opponent.js"></script>
+<script src="battle.test.js"></script>
+<script>document.title = (failed ? 'FAIL ' : 'PASS ') + passed + ' passed, ' + failed + ' failed';</script>
+</body></html>
