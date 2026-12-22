@@ -229,7 +229,10 @@
       if (e.spawnIn <= 0) { e.spawnIn = e.spawn.every; field(m, e.side, TW.cards[e.spawn.card], e.level, e.spawn.count, e.x, e.y + (e.side ? 1 : -1) * (e.r + 0.4), 0.4); }
       if (e.kind === 'building') return;
     }
-    if (e.regen && m.t - e.hurt > LEFT_ALONE) e.hp = Math.min(e.maxHp, e.hp + e.regen * DT);
+    if (e.regen && e.hp < e.maxHp && m.t - e.hurt > LEFT_ALONE) {
+      e.hp = Math.min(e.maxHp, e.hp + e.regen * DT);
+      if ((e.healIn -= DT) <= 0) { e.healIn = 1; m.events.push({ type: 'mend', x: e.x, y: e.y }); }
+    }
     if (e.heal && (e.healIn -= DT) <= 0) {
       e.healIn = e.heal.every;
       const sore = m.entities.filter((t) => t !== e && t.side === e.side && t.kind === 'troop' && alive(t) && t.hp < t.maxHp && gap(e, t) <= e.heal.reach);
@@ -261,10 +264,10 @@
         m.shots.push({ side: e.side, kind: e.shot, x: e.x, y: e.y, px: e.x, py: e.y, target: foe, dmg: e.dmg, splash: e.splash, slow: e.slow, hitsAir: e.hitsAir });
         m.events.push({ type: 'shoot', kind: e.shot, x: e.x, y: e.y });
       } else {
-        const rush = charging(e);
+        const rush = charging(e), strong = !!e.big && foe.mass >= BIG && foe.kind === 'troop';
         if (e.around) { burst(m, e, e.x, e.y, e.r + e.around); m.events.push({ type: 'spin', x: e.x, y: e.y, r: e.r + e.around }); }
-        else hurt(m, foe, e.dmg * (rush ? 2 : 1) * (e.big && foe.mass >= BIG && foe.kind === 'troop' ? e.big : 1));
-        m.events.push({ type: 'hit', by: e.card, on: foe.kind, x: foe.x, y: foe.y, heavy: e.dmg > 100 || rush });
+        else hurt(m, foe, e.dmg * (rush ? 2 : 1) * (strong ? e.big : 1));
+        m.events.push({ type: 'hit', by: e.card, on: foe.kind, x: foe.x, y: foe.y, heavy: e.dmg > 100 || rush || strong, strong });
       }
       e.run = 0;
       return;

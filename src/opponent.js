@@ -25,9 +25,10 @@
   const worth = (e) => { const c = TW.cards[e.card]; return (c.cost / c.count) * (0.4 + 0.6 * (e.hp / e.maxHp)); };
   const sum = (a) => a.reduce((n, e) => n + worth(e), 0);
 
-  function create({ level = 'medium', skill, seed = 1 } = {}) {
-    const L = skill === undefined ? LEVELS[level] : blend(skill), rand = TW.battle.rng(seed), seen = new Map();
-    let next = 1.5 + rand();
+  function create({ level = 'medium', skill, seed = 1, habit = {} } = {}) {
+    const L = Object.assign({}, skill === undefined ? LEVELS[level] : blend(skill)), rand = TW.battle.rng(seed), seen = new Map();
+    L.attackAt = Math.min(9.7, L.attackAt + (habit.attackAt || 0)); // eager or patient
+    let next = 1.5 + rand(), opening = rand() < 0.5; // half the time it plays something light straight away
 
     function think(v) {
       for (const e of v.entities) if (!e.mine && e.kind !== 'tower' && !seen.has(e.id)) seen.set(e.id, L.notice < 1 && rand() >= L.notice ? Infinity : v.t);
@@ -126,6 +127,11 @@
         const card = lead && sum(party) < 13 && pick(lead.buildingsOnly ? ['wizard', 'wyvern', 'necromancer', 'fox', 'druid', 'owl', 'archers', 'pikemen', 'badger', 'knight', 'sparrows', 'hedgehogs'] : ['druid', 'wizard', 'wyvern', 'necromancer', 'archers', 'owl', 'pikemen', 'sparrows', 'fox', 'hedgehogs']);
         if (card) return { card, x: lead.x, y: Math.max(17.6, lead.y + (TW.cards[card].shot ? 3 : 1.8)) };
       }
+      if (opening && v.t > 2.5) {
+        opening = false;
+        const light = options.filter((id) => TW.cards[id].cost <= 4 && !SIEGE.includes(id));
+        if (v.t < 9 && light.length) return { card: light[Math.floor(rand() * light.length)], x: LANES[Math.floor(rand() * 2)], y: L.simple ? 20 : 24 };
+      }
       if (v.elixir < (v.rate > 1 ? L.attackAt - 1 : L.attackAt)) return null;
       const towers = [0, 1].map((l) => v.entities.find((e) => !e.mine && e.tower === 'side' && laneOf(e.x) === l));
       const weak = (t) => (t ? t.hp : 5000);
@@ -146,14 +152,16 @@
     return { think };
   }
 
-  /* A fair, varied Deck: something for Towers, answers to flyers, and not too heavy. */
-  function deck(rand, pool = TW.pool) {
-    for (;;) {
-      const rest = pool.slice(), d = [];
+  /* A fair, varied Deck: something for Towers, answers to flyers, and no heavier than `limit` on average. `likes`: Cards to build it round. */
+  function deck(rand, pool = TW.pool, { likes = [], limit = 4.1 } = {}) {
+    for (let tries = 0; ; tries++) {
+      const rest = pool.slice(), d = [], keep = likes.filter((id) => pool.includes(id));
+      while (keep.length > Math.max(0, 5 - Math.floor(tries / 60))) keep.splice(Math.floor(rand() * keep.length), 1); // give way if nothing fits round them
+      for (const id of keep) d.push(rest.splice(rest.indexOf(id), 1)[0]);
       while (d.length < 8) d.push(rest.splice(Math.floor(rand() * rest.length), 1)[0]);
       const count = (f) => d.filter((id) => f(TW.cards[id], id)).length, cost = d.reduce((n, id) => n + TW.cards[id].cost, 0) / 8;
       const spells = count((c) => c.type === 'spell'), siege = count((c, id) => SIEGE.includes(id));
-      if (siege >= 1 && siege <= 2 && spells >= 1 && spells <= 2 && count((c) => c.hitsAir) >= 2 && count((c) => c.type === 'building') <= 1 && cost <= 3.9) return d;
+      if (siege >= 1 && siege <= 2 && spells >= 1 && spells <= 2 && count((c) => c.hitsAir) >= 2 && count((c) => c.type === 'building') <= 1 && cost <= limit) return d;
     }
   }
 

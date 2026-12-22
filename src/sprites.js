@@ -62,7 +62,9 @@
     const im = images[id + '-card'], card = TW.cards[id];
     if (!im || !im.ready) return false;
     if (card.type === 'spell') return picture(c, id, w / 2, h * 0.5, Math.min(w * 0.94, h * 0.86));
-    for (const [x, y, wide, high] of GROUPS[Math.min(3, card.count)]) {
+    for (let [x, y, wide, high] of GROUPS[Math.min(3, card.count)]) {
+      if (card.air && card.count === 1) y = 0.84; // a flyer hangs above the name
+
       const k = Math.min((w * wide) / im.width, (h * high) / im.height);
       c.drawImage(im, w * x - (im.width * k) / 2, h * y - im.height * k, im.width * k, im.height * k);
     }

@@ -28,7 +28,10 @@ The numbers are in `src/progress.js`.
 - A loss costs 10 Trophies (more in the last two Arenas) but gives a little gold, and never drops the Player out of an Arena
 - The Opponent's skill, Card Levels and Cards follow the Player's Trophies. Its Cards are never far above the Player's own Levels, and it eases off after losses in a row. It never cheats
 - Each Card Level adds 7% health and damage, up to Level 8. Towers are as strong as the average Card in their Deck
-- Cards are Common, Rare, Heroic or Fabled (`TW.rarities` in `src/cards.js`). Rarer Cards come in fewer copies and need fewer, so none is stronger or slower to raise
+- Every rival has a name, favourite Cards and a habit (`RIVALS`). Whoever beats the Player offers a rematch
+- After the last Arena every 100 Trophies bring a new Rank and a grand Chest
+- Winning 10, 30 and 75 Battles with a Card in the Deck earns mastery stars and gold
+- Cards are Common, Rare, Heroic or Fabled (`TW.rarities` in `src/cards.js`). Chests pick rarer Cards less often, and those need fewer copies, so none is stronger or much slower to raise
 - Practice has every Card open at Level 1, with its own Deck, and earns nothing
 - Progress is saved on each phone (`thornwall-progress`); no accounts
 

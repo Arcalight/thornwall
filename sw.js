@@ -3,7 +3,7 @@
    Other apps share this origin, so only ever touch caches that start with "thornwall-". */
 const CACHE = 'thornwall-shell-v8';
 const CAST = ['bear', 'knight', 'archers', 'sparrows', 'hedgehogs', 'fox', 'watchtower', 'wizard', 'boar', 'owl', 'badger', 'catapult', 'burrow', 'pikemen', 'sapper', 'druid', 'ballista', 'troll', 'necromancer', 'wyvern'];
-const NOISES = ['tap', 'deny', 'troop', 'building', 'spell', 'arrow', 'bolt', 'sling', 'spark', 'frost', 'blade1', 'blade2', 'blade3', 'claw1', 'claw2', 'peck', 'stone1', 'stone2', 'heavy', 'spin', 'fall', 'splinter', 'tower', 'fireball', 'rock', 'burst', 'rain', 'grow', 'flame', 'seed', 'soul', 'ballista', 'keg', 'heal', 'rally', 'coin', 'chest', 'upgrade', 'horn', 'alarm', 'cheer', 'win', 'lose'];
+const NOISES = ['tap', 'deny', 'troop', 'building', 'spell', 'arrow', 'bolt', 'sling', 'spark', 'frost', 'blade1', 'blade2', 'blade3', 'claw1', 'claw2', 'peck', 'stone1', 'stone2', 'heavy', 'spin', 'fall', 'splinter', 'tower', 'fireball', 'rock', 'burst', 'rain', 'grow', 'flame', 'seed', 'soul', 'ballista', 'keg', 'heal', 'rally', 'armour', 'quiver', 'growl', 'grunt', 'snort', 'yip', 'hoot', 'chirp', 'rustle', 'magic', 'bones', 'screech', 'fuse', 'creak', 'flip1', 'flip2', 'flip3', 'flip4', 'drum', 'bell', 'draw', 'coin', 'chest', 'upgrade', 'horn', 'alarm', 'cheer', 'win', 'lose'];
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'styles/app.css',
   'src/cards.js', 'src/battle.js', 'src/opponent.js', 'src/progress.js', 'src/art.js', 'src/sprite-data.js', 'src/sprites.js', 'src/sound.js', 'src/music.js', 'src/screen.js', 'src/menus.js', 'src/main.js',

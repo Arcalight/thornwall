@@ -17,7 +17,7 @@ body:not(.playing) #hud, body:not(.playing) #panel { visibility: hidden; }
 
 #panel { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 10px calc(max(env(safe-area-inset-bottom) - 8px, 8px)); background: linear-gradient(var(--plum-2), var(--plum)); border-top: 3px solid var(--ink); touch-action: none; z-index: 2; }
 #hand, #meter { max-width: 480px; margin: auto; }
-#hand { display: grid; grid-template-columns: .62fr repeat(4, 1fr); gap: 7px; align-items: end; }
+#hand { display: grid; grid-template-columns: .62fr repeat(4, minmax(0, 1fr)); gap: 7px; align-items: end; }
 #hand canvas { display: block; width: 100%; aspect-ratio: 1 / 1.2; border-radius: 9px; }
 #next { text-align: center; } #next small { font-size: 12px; } #next canvas { border: 2px solid var(--ink); }
 .slot { position: relative; touch-action: none; border-radius: 12px; border: 3px solid var(--ink); background: var(--ink); transition: transform .12s; }
@@ -49,7 +49,7 @@ h1 { font-size: min(17vw, 76px); } .sheet > h2 { font-size: 52px; }
 .easy { background: #8fe06a; } .medium { background: var(--gold); } .hard { background: #ff8278; }
 .deckbox { background: rgba(42, 26, 51, .8); border-radius: 18px; padding: 14px; width: 100%; max-width: 420px; }
 .deckbox h2, .deckbox h3 { font-size: 16px; margin-bottom: 12px; }
-.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 10px; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 10px; }
 .mini { position: relative; } .mini canvas { display: block; width: 100%; border-radius: 10px; border: 2px solid var(--ink); }
 #decks { justify-content: safe center; } #decks > h2 { font-size: 40px; } #decks .big { flex: none; min-width: 210px; }
 .deckbox small { font-size: 14px; opacity: .85; margin-left: 6px; }
@@ -57,9 +57,9 @@ h1 { font-size: min(17vw, 76px); } .sheet > h2 { font-size: 52px; }
 .how { max-width: 360px; font-size: 15px; }
 .row { display: flex; gap: 10px; }
 .plain { min-height: 44px; padding: 8px 18px; border-radius: 12px; background: rgba(255, 244, 220, .16); }
-@media (max-height: 860px) { #menu { gap: 10px; } #menu .cards, #practice .cards { grid-template-columns: repeat(8, 1fr); gap: 7px; } #menu .mini i, #practice .mini i { transform: scale(.75); } #scene { aspect-ratio: 840 / 220; object-fit: cover; } }
-@media (max-height: 700px) { #hand { max-width: 380px; } .sheet { gap: 10px; } .cards { grid-template-columns: repeat(8, 1fr); gap: 7px; } .mini i { transform: scale(.75); } }
-#decks .cards { grid-template-columns: repeat(4, 1fr); gap: 12px 10px; } #decks .mini i { transform: none; }
+@media (max-height: 860px) { #menu { gap: 10px; } #menu .cards, #practice .cards { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; } #menu .mini i, #practice .mini i { transform: scale(.75); } #scene { aspect-ratio: 840 / 220; object-fit: cover; } }
+@media (max-height: 700px) { #hand { max-width: 380px; } .sheet { gap: 10px; } .cards { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; } .mini i { transform: scale(.75); } }
+#decks .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 10px; } #decks .mini i { transform: none; }
 #menu, #practice, #decks { background: linear-gradient(#2f5a3c, var(--plum) 55%); }
 
 /* progress: Trophies, gold, Card Levels, Chests */
@@ -127,3 +127,19 @@ h1 { font-size: min(17vw, 76px); } .sheet > h2 { font-size: 52px; }
 .item { position: relative; } .item b { font-size: min(13px, 3.3vw); letter-spacing: -.02em; } .slot span { letter-spacing: -.03em; }
 @keyframes glint { 0%, 60% { background-position: 130% 0; } 85%, 100% { background-position: -40% 0; } }
 @media (prefers-reduced-motion: reduce) { .mini.fabled::after, .item.fabled::after { display: none; } }
+
+/* chests, rivals, mastery */
+#battle small { display: block; font-size: 14px; font-weight: 700; opacity: .8; margin-top: 2px; }
+.mini > strong { display: block; margin-top: 3px; font-size: min(11.5px, 3vw); line-height: 1.15; letter-spacing: -.03em; white-space: nowrap; }
+.slot span.long { font-size: 10px; letter-spacing: -.05em; }
+.mini > span { bottom: auto; } #decks .mini > span { top: calc(100% - 37px); }
+.mastery { font-size: 14px; } .mastery b, p.mastery { color: var(--gold); }
+.rankup { font-size: 21px; font-weight: 900; color: var(--gold); animation: pop .4s; }
+.chest.glowing img { filter: drop-shadow(0 0 16px var(--glow)) drop-shadow(0 0 5px var(--glow)); } .chest.grand img { width: 250px; }
+.item .back { display: block; width: 100%; aspect-ratio: 1 / 1.2; margin-bottom: 4px; border-radius: 10px; border: 2px solid var(--ink); background: radial-gradient(circle at 50% 46%, var(--gold) 0 13%, var(--ink) 14% 18%, transparent 19%), repeating-linear-gradient(45deg, var(--plum-2) 0 7px, #6b4880 7px 14px); }
+.item.up { animation: turn .32s; } @keyframes turn { from { transform: scaleX(0) scale(1.15); } 70% { transform: scaleX(1.08) scale(1.08); } }
+.hero { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border-radius: 18px; border: 3px solid var(--glow); background: var(--plum); text-align: left; overflow: hidden; animation: pop .45s; }
+.hero::before { content: ""; position: absolute; left: 70px; top: 50%; width: 700px; height: 700px; margin: -350px; background: repeating-conic-gradient(var(--glow) 0 10deg, transparent 10deg 30deg); opacity: .22; animation: rays 24s linear infinite; }
+@keyframes rays { to { transform: rotate(360deg); } }
+.hero .item { width: 112px; flex: none; } .hero .item canvas { margin: 0; } .hero > div { position: relative; } .hero small, .hero b, .hero .rarity { display: block; } .hero b { font-size: 21px; line-height: 1.15; } .hero p { font-size: 14px; margin: 4px 0 8px; }
+@media (prefers-reduced-motion: reduce) { .hero, .hero::before, .item.up, .rankup { animation: none; } }

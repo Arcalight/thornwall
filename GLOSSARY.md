@@ -106,5 +106,15 @@ _Avoid_: Rank
 How seldom copies of a Card turn up: Common, Rare, Heroic or Fabled. A rarer Card is not stronger, and needs fewer copies to raise its Card Level.
 _Avoid_: Epic, Legendary, tier
 
+**Rank**:
+A title beyond the last Arena, one for every 100 Trophies. Each new one brings a grand Chest.
+_Avoid_: League, Card Level
+
+**Rival**:
+The named character the Opponent plays as in a Battle for Trophies, with favourite Cards and a habit.
+
+**Mastery**:
+Up to three stars on a Card, for Battles won with it in the Deck.
+
 **Practice**:
 A Battle at a difficulty the Player picks, with no Trophies at stake and every Card open at Level 1.

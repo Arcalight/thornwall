@@ -26,7 +26,7 @@
   const puff = (x, y, n, color, power, size) => { for (let i = 0; i < n; i++) { const a = Math.random() * 7, s = power * (0.4 + Math.random()); fx.push({ kind: 'bit', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7 - power * 0.5, life: 0.35 + Math.random() * 0.4, age: 0, color, size: size * (0.6 + Math.random() * 0.7) }); } };
 
   function react(e) {
-    if (e.type === 'hit') puff(e.x, e.y - 0.5, e.heavy ? 6 : 2, '#fff6cf', e.heavy ? 3 : 2, 0.13);
+    if (e.type === 'hit') { puff(e.x, e.y - 0.5, e.heavy ? 6 : 2, '#fff6cf', e.heavy ? 3 : 2, 0.13); if (e.strong) puff(e.x, e.y - 0.7, 10, '#ffc02e', 4.5, 0.19); }
     else if (e.type === 'play' && TW.cards[e.card].type !== 'spell') puff(e.x, e.y, 9, '#e9dcb0', 2.6, 0.24);
     else if (e.type === 'death') {
       if (e.kind === 'tower') {
@@ -43,6 +43,7 @@
       puff(e.x, e.y - 0.4, n, color, e.kind === 'keg' ? 5 : 3, 0.2); fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.r, age: 0, life: 0.25 });
     } else if (e.type === 'spin') fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.r, age: 0, life: 0.25 });
     else if (e.type === 'heal') { fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.r, age: 0, life: 0.4, color: '#a8f06a' }); for (const t of e.on) fx.push({ kind: 'plus', x: t.x, y: t.y - 1, age: 0, life: 0.7 }); }
+    else if (e.type === 'mend') fx.push({ kind: 'plus', x: e.x + (Math.random() - 0.5) * 0.8, y: e.y - 1.8, age: 0, life: 0.9 });
     else if (e.type === 'rally') { for (const k of [1, 0.65, 0.3]) fx.push({ kind: 'ring', x: e.x, y: e.y, r: e.radius * k, age: 0, life: 0.55, color: '#ffd34a' }); puff(e.x, e.y - 0.5, 16, '#ffd34a', 4, 0.2); }
     else if (e.type === 'grow') puff(e.x, e.y, 16, '#6fbf4b', 4, 0.2);
     else if (e.type === 'spellHit' && e.card === 'fireball') {
@@ -55,14 +56,15 @@
     else if (e.type === 'double') say('Double Elixir!');
     else if (e.type === 'overtime') say('Overtime!', 'Next tower wins');
     else if (e.type === 'quiet') banner = null;
-    else if (e.type === 'say') say(e.text, e.small);
+    else if (e.type === 'say') say(e.text, e.small, e.face ? 2.8 : 2.2, e.face);
   }
-  const say = (text, small = '', life = 2.2) => { banner = { text, small, life: /^\d$/.test(text) ? 0.95 : life, age: 0 }; };
+  const say = (text, small = '', life = 2.2, face = null) => { banner = { text, small, face, life: /^\d$/.test(text) ? 0.95 : life, age: 0 }; };
   function reset(where) { arena = where || arena; fx = []; later = []; shake = 0; banner = null; }
 
   const shadow = (x, y, r, a) => { c.fillStyle = 'rgba(30,50,25,' + (a || 0.28) + ')'; c.beginPath(); c.ellipse(v.x(x), v.y(y), r * v.tx, r * v.tx * 0.55, 0, 0, 7); c.fill(); };
 
-  function bar(x, y, w, frac, side, label) {
+  function bar(x, y, w, frac, side, label, struck) {
+    if (struck) { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(x - w / 2 - 4, y - 4, w + 8, 15, 6); c.fill(); }
     const h = label ? 7 : w < v.tx * 0.9 ? 3 : 5;
     c.fillStyle = INK; c.beginPath(); c.roundRect(x - w / 2 - 1.5, y - 1.5, w + 3, h + 3, 3); c.fill();
     c.fillStyle = TEAM[side].main; c.beginPath(); c.roundRect(x - w / 2, y, Math.max(1, w * frac), h, 2); c.fill();
@@ -77,6 +79,7 @@
     if (e.kind === 'tower') {
       shadow(x, y + 0.3, e.r * 1.1);
       if (!rendered(e, e.tower + 'tower', sx, sy, m, e.tower === 'king' ? 0.92 : 1, flash)) TW.art.tower(c, e, sx, sy + v.ty * 0.5, v.tx, clock);
+      wear(e, sx, sy, e.hp / e.maxHp);
       return;
     }
     const lift = e.air ? 1.5 + Math.sin(clock * 5 + e.id) * 0.12 : 0, landing = e.deploy > 0 ? e.deploy : 0;
@@ -92,6 +95,22 @@
     if (e.kind === 'troop' && e.slowUntil > m.t) { c.strokeStyle = '#c9f4ff'; c.lineWidth = 2.5; c.setLineDash([4, 4]); c.beginPath(); c.ellipse(sx, sy, e.r * v.tx * 1.35, e.r * v.tx * 0.75, 0, 0, 7); c.stroke(); c.setLineDash([]); }
     if (e.hasteUntil > m.t) { c.strokeStyle = '#ffd34a'; c.lineWidth = 2.5; for (const d of [0, 0.5]) { const q = (clock * 1.6 + d) % 1, w = (e.r + 0.15) * v.tx, up = sy - q * v.tx * 1.3; c.globalAlpha = 1 - q; c.beginPath(); c.moveTo(sx - w, up + w * 0.5); c.lineTo(sx, up - w * 0.1); c.lineTo(sx + w, up + w * 0.5); c.stroke(); } c.globalAlpha = 1; }
     if (TW.battle.charging(e)) { c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2; for (const d of [-0.4, 0, 0.4]) { c.beginPath(); c.moveTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 0.7); c.lineTo(sx + d * v.tx, sy + (e.side ? -1 : 1) * v.ty * 1.6); c.stroke(); } }
+  }
+
+  /* Cracks from 60% health down, more from 30%, where it also smokes and burns. */
+  const CRACKS = [[[-0.75, -1.35], [-0.5, -1.05], [-0.68, -0.8], [-0.42, -0.45]], [[0.8, -0.9], [0.55, -0.7], [0.68, -0.4], [0.5, -0.1]], [[0.15, -1.4], [0.35, -1.15], [0.2, -0.95]], [[-0.9, -0.5], [-0.7, -0.3], [-0.8, 0]]];
+  function wear(e, x, y, health) {
+    if (health > 0.6) return;
+    const t = v.tx, bad = health < 0.3, wide = e.tower === 'king' ? 1.25 : 1;
+    c.lineCap = c.lineJoin = 'round';
+    for (const line of CRACKS.slice(0, bad ? 4 : 2)) for (const [color, w, off] of [['rgba(255,255,255,.45)', 0.05, 0.05], ['#3a2c48', 0.075, 0]]) {
+      c.strokeStyle = color; c.lineWidth = w * t; c.beginPath(); line.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](x + (a * wide + off) * t, y + (b + off) * t)); c.stroke();
+    }
+    if (!bad) return;
+    for (const [a, b, s] of [[-0.7, -1.55, 1], [0.75, -1.2, 0.8]]) { // little fires, flickering
+      for (const [color, size] of [['#ff7a1a', 0.3], ['#ffe27a', 0.16]]) { const h = size * s * (1 + 0.25 * Math.sin(clock * 13 + a * 9 + size * 20)); c.fillStyle = color; c.beginPath(); c.moveTo(x + (a * wide - size * 0.6 * s) * t, y + b * t); c.quadraticCurveTo(x + (a * wide - size * 0.5 * s) * t, y + (b - h) * t, x + (a * wide + 0.04 * Math.sin(clock * 9)) * t, y + (b - h * 2.1) * t); c.quadraticCurveTo(x + (a * wide + size * 0.6 * s) * t, y + (b - h) * t, x + (a * wide + size * 0.6 * s) * t, y + b * t); c.closePath(); c.fill(); }
+      const q = (clock * 0.5 + s) % 1; c.globalAlpha = 0.4 * (1 - q); c.fillStyle = '#4a4458'; c.beginPath(); c.arc(x + (a * wide + q * 0.4) * t, y + (b - 0.7 - q * 1.6) * t, (0.16 + q * 0.3) * t, 0, 7); c.fill(); c.globalAlpha = 1;
+    }
   }
 
   const looks = new WeakMap(); // the way each fighter is seen to face, turning smoothly after its real heading
@@ -178,7 +197,7 @@
     for (let i = 0; i < 10; i++) { const x = ((i * 1.9 + clock * 0.5) % 17) + 0.2, y = 15.45 + ((i * 7) % 5) * 0.27; if (TW.battle.BRIDGES.some((b) => Math.abs(x + 0.35 - b) < 1.9)) continue; c.beginPath(); c.moveTo(v.x(x), v.y(y)); c.lineTo(v.x(x + 0.7), v.y(y)); c.stroke(); }
     effects(dt, true);
     m.patches.forEach(patch);
-    if (ghost) forbidden(m, ghost);
+    if (ghost && !ghost.still) forbidden(m, ghost);
     for (const p of m.spells) {
       const x = v.x(p.x), y = v.y(p.y), q = 1 - p.left / p.total;
       c.strokeStyle = TEAM[p.side].main; c.lineWidth = 2.5; c.fillStyle = TEAM[p.side].main + '30'; c.beginPath(); c.ellipse(x, y, p.radius * v.tx, p.radius * v.ty, 0, 0, 7); c.fill(); c.stroke();
@@ -197,8 +216,8 @@
     effects(dt, false);
     for (const e of m.entities) {
       const x = v.x(e.px + (e.x - e.px) * k), y = v.y(e.py + (e.y - e.py) * k);
-      if (e.kind === 'tower') { if (e.tower === 'side' || !e.asleep) bar(x, e.side && e.tower === 'side' ? Math.max(4, y - v.tx * 3.75) : y + v.ty * (e.tower === 'king' ? 1.5 : 1.15), v.tx * 2.5, e.hp / e.maxHp, e.side, String(Math.ceil(e.hp))); }
-      else if (e.hp < e.maxHp && e.deploy <= 0 && (e.kind === 'building' || m.t - e.hurt < 2 || e.hp < e.maxHp / 2)) bar(x, y - v.tx * (HEIGHTS[e.card] || (e.kind === 'building' ? 3 : e.air ? 2.7 : e.r < 0.4 ? 1.2 : 2)), v.tx * (e.r > 0.7 ? 1.6 : e.r < 0.42 ? 0.8 : 1), e.hp / e.maxHp, e.side);
+      if (e.kind === 'tower') { if (e.tower === 'side' || !e.asleep) bar(x, e.side && e.tower === 'side' ? Math.max(4, y - v.tx * 3.75) : y + v.ty * (e.tower === 'king' ? 1.5 : 1.15), v.tx * 2.5, e.hp / e.maxHp, e.side, String(Math.ceil(e.hp)), m.phase !== 'over' && m.t - e.hurt < 0.12); }
+      else if (e.hp < e.maxHp && e.deploy <= 0 && (e.kind === 'building' || e.regen || m.t - e.hurt < 2 || e.hp < e.maxHp / 2)) bar(x, y - v.tx * (HEIGHTS[e.card] || (e.kind === 'building' ? 3 : e.air ? 2.7 : e.r < 0.4 ? 1.2 : 2)), v.tx * (e.r > 0.7 ? 1.6 : e.r < 0.42 ? 0.8 : 1), e.hp / e.maxHp, e.side);
     }
     if (ghost) preview(m, ghost);
     if (banner && (banner.age += dt) < banner.life) {
@@ -207,6 +226,7 @@
       const size = Math.min(38 * big, ((innerWidth - 40) / c.measureText(banner.text).width) * 100);
       c.globalAlpha = q; c.font = '900 ' + size + 'px ui-rounded, system-ui'; c.textAlign = 'center'; c.lineJoin = 'round';
       c.lineWidth = 8; c.strokeStyle = INK; c.strokeText(banner.text, innerWidth / 2, v.y(13.4)); c.fillStyle = '#ffe27a'; c.fillText(banner.text, innerWidth / 2, v.y(13.4));
+      if (banner.face) { c.shadowColor = 'rgba(42,26,51,.6)'; c.shadowBlur = 14; TW.sprites.picture(c, banner.face, innerWidth / 2, v.y(13.4) - size * 1.1 - v.tx * 2.4, v.tx * 4.6); c.shadowBlur = 0; }
       if (banner.small) { c.font = '900 ' + size * 0.6 + 'px ui-rounded, system-ui'; c.lineWidth = 6; c.strokeText(banner.small, innerWidth / 2, v.y(13.4) + size * 0.85); c.fillStyle = '#fff'; c.fillText(banner.small, innerWidth / 2, v.y(13.4) + size * 0.85); }
       c.globalAlpha = 1;
     }

@@ -14,3 +14,7 @@ Queued for a future release, in the order to build them. Costs are starting poin
 | Griffin Rider | Troop, flying | Fabled | 6 | Circles high, then dives for a heavy first blow | Diving strike |
 
 Each one also needs a model, sounds, an Arena to unlock in, the Opponent's know-how and tests.
+
+The first four could open a fifth Arena and the rest a sixth, so the climb keeps bringing new Cards.
+
+Also waiting: a third layer of battle music for Overtime.

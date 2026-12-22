@@ -20,8 +20,23 @@
   test('every card has a rarity, and rarer ones need and give fewer copies', () => {
     for (const id of TW.pool) eq(TW.rarities.filter((r) => r.cards.includes(id)).length, 1);
     for (let l = 1; l < P.MAX; l++) { const n = ['knight', 'bear', 'wizard', 'troll'].map((id) => P.need(id, l).copies); eq(n.every((x, i) => x >= 1 && (!i || x <= n[i - 1])), true); }
-    const s = P.fresh(); s.deck = ['troll', 'knight']; s.cards = { troll: { level: 1, copies: 0 }, knight: { level: 1, copies: 0 } };
-    for (let i = 0; i < 60; i++) P.chest(s, B.rng(i)); eq(s.cards.troll.copies < s.cards.knight.copies / 3, true);
+    const s = P.fresh(), r = B.rng(4), seen = {}, got = {}; s.deck = TW.pool.slice(); for (const id of TW.pool) s.cards[id] = { level: 1, copies: 0, wins: 0 };
+    for (let i = 0; i < 1500; i++) for (const { id, count } of P.chest(s, r).copies) { const k = TW.cards[id].rarity.id, n = TW.cards[id].rarity.cards.length; seen[k] = (seen[k] || 0) + 1 / n; got[k] = (got[k] || 0) + count / n; }
+    eq(seen.common > seen.rare && seen.rare > seen.heroic && seen.heroic > seen.fabled * 1.3, true); near(got.fabled / got.common, 0.2, 0.07);
+  });
+  test('beyond the last arena every 100 trophies bring a rank and a grand chest', () => {
+    const s = P.fresh(), r = B.rng(9); s.trophies = s.best = 670; eq(P.rank(599), null); eq(P.rank(670).next, 'Torchbearer');
+    const out = win(s, r); eq(out.rank, 'Torchbearer'); eq(out.chest.grand, true); eq(P.settle(s, 'loss', r).rank, null); eq(win(s, r).rank, null);
+    eq(P.rank(1300).name, 'Thornlord 2'); eq(P.rank(1200).name, 'Thornlord');
+  });
+  test('winning with a card ten times earns its first star and gold', () => {
+    const s = P.fresh(), r = B.rng(9); for (let i = 0; i < 9; i++) eq(win(s, r).mastery.length, 0);
+    const out = win(s, r); eq(out.mastery.length, 8); eq(P.stars(s, 'bear'), 1); eq(P.stars(s, 'wizard'), 0);
+  });
+  test('rivals bring cards they like, and a loss offers the same one again', () => {
+    const s = P.fresh(), r = B.rng(10); s.trophies = s.best = 700;
+    for (let i = 0; i < 40; i++) { const f = P.rival(s, r); eq(f.who.cards.filter((id) => f.deck.includes(id)).length >= 2, true); eq(P.rival(s, r, f.who, true).who, f.who); eq(P.rival(s, r, f.who).who === f.who, false); }
+    for (const who of P.RIVALS) eq(who.cards.every((id) => TW.pool.includes(id) && (P.arenaOf(id) < 0 || P.ARENAS[P.arenaOf(id)].from <= who.from)), true);
   });
   test('an upgrade takes copies and gold, and stops at the top level', () => {
     const s = P.fresh(); eq(P.upgrade(s, 'bear'), false); eq(P.upgrade(s, 'owl'), false);
@@ -42,7 +57,7 @@
   });
   test('damaged or missing saves still load', () => {
     for (const raw of [null, 5, 'x', [], {}, { trophies: 'NaN', cards: 7, deck: [1] }, { trophies: -4, cards: { bear: { level: 99 }, dragon: {} }, deck: ['bear', 'bear'] }]) {
-      const s = P.repair(raw); eq(s.deck.length, 8); eq(s.trophies, 0); eq(s.deck.every((id) => s.cards[id].level >= 1 && s.cards[id].level <= P.MAX), true); eq('dragon' in s.cards, false);
+      const s = P.repair(raw); eq(s.deck.length, 8); eq(s.cards.bear.wins, 0); eq(s.trophies, 0); eq(s.deck.every((id) => s.cards[id].level >= 1 && s.cards[id].level <= P.MAX), true); eq('dragon' in s.cards, false);
     }
     const s = P.fresh(); win(s); eq(JSON.stringify(P.repair(JSON.parse(JSON.stringify(s)))), JSON.stringify(s));
   });

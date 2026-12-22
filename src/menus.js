@@ -26,7 +26,7 @@
   /* The next rivals are drawn ahead of time, so their pictures are ready when the Battle starts. */
   let rival = P.rival(me, Math.random), sparring = TW.opponent.deck(Math.random);
   const prepare = (keepOld) => TW.sprites.prepare([me.deck, rival.deck], keepOld);
-  function trophyBattle() { prepare(); return { trophies: true, skill: rival.skill, decks: [me.deck.slice(), rival.deck], levels: [P.levels(me), rival.levels], arena: arenaId() }; }
+  function trophyBattle() { prepare(); return { trophies: true, skill: rival.skill, habit: rival.habit, who: rival.who, decks: [me.deck.slice(), rival.deck], levels: [P.levels(me), rival.levels], arena: arenaId() }; }
   function practiceBattle(level) { TW.sprites.prepare([practiceDeck, sparring]); return { trophies: false, level, decks: [practiceDeck.slice(), sparring], levels: [{}, {}], arena: arenaId() }; }
   const arenaId = () => P.ARENAS[P.arena(me)].id;
 
@@ -42,6 +42,7 @@
     if (o.level && me.fresh.includes(id)) b.append(el('em', '', 'New'));
     else if ((o.level || o.ready) && P.canUpgrade(me, id)) b.append(el('u', '', '▲'));
     if (o.note) b.append(el('span', '', o.note));
+    if (o.level !== undefined || o.locked) b.append(el('strong', '', card.name));
     b.setAttribute('aria-label', card.name + ', ' + card.rarity.name + ', costs ' + card.cost + (o.level ? ', level ' + owned.level : '') + (o.note ? ', ' + o.note : '') + '. ' + card.blurb);
     if (o.onclick) b.onclick = () => { TW.sound.play('tap'); o.onclick(id); };
     return b;
@@ -60,7 +61,14 @@
     if (sceneShown !== here.id) { TW.art.scene($('scene'), here.id); sceneShown = here.id; }
     $('where').textContent = 'Arena ' + (at + 1) + ': ' + here.name;
     $('climb').style.width = (next ? Math.max(0, (me.trophies - here.from) / (next.from - here.from)) * 100 : 100) + '%';
-    $('ahead').textContent = next ? next.from - me.trophies + ' trophies to ' + next.name : 'You reached the last arena. Best: ' + me.best;
+    $('ahead').textContent = next ? next.from - me.trophies + ' trophies to ' + next.name : '';
+    if (!next) { // past the last Arena the climb goes on, Rank by Rank
+      const now = P.rank(me.best), left = now.to - me.trophies;
+      if (now.name) $('where').textContent = now.name + ' · ' + here.name;
+      $('climb').style.width = Math.max(0, me.trophies - now.from) / (now.to - now.from) * 100 + '%';
+      $('ahead').textContent = left + ' trophies to ' + now.next + ' and a grand chest';
+    }
+    $('foe').textContent = 'against ' + rival.who.name;
     $('deck').replaceChildren(...me.deck.map((id) => mini(id, { ready: true, onclick: () => { mode = 'trophies'; picked = id; show('decks'); $('decks').scrollTop = 0; } })));
     const n = upgradable().length, f = me.fresh.length;
     $('edit').textContent = f ? 'Cards: ' + plural(f, 'new card') : n ? 'Cards: ' + plural(n, 'upgrade') + ' ready' : 'Cards';
@@ -113,6 +121,11 @@
       c.haste && 'Lasts ' + change(TW.battle.hasteTime(c, level).toFixed(1), next && TW.battle.hasteTime(c, level + 1).toFixed(1)) + ' s', c.spawn && TW.cards[c.spawn.card].name + ' health ' + at(TW.cards[c.spawn.card].hp)].filter(Boolean).join(' · '));
     if (moving) return box.replaceChildren(title, el('p', 'stats', inside ? 'Now tap the card that should take its place.' : 'Now tap the deck card it should replace.'));
     box.replaceChildren(title, stats);
+    if (own) {
+      const n = P.stars(me, picked), goal = P.MASTERY[n], line = el('p', 'stats mastery');
+      line.append(el('b', '', '★'.repeat(n) + '☆'.repeat(P.MASTERY.length - n)), goal ? ' Win ' + (goal.wins - own.wins) + ' more with it for ' + goal.gold + ' gold' : ' Mastered');
+      box.append(line);
+    }
     const swap = el('button', 'upgrade swap', inside ? 'Swap out' : 'Put in deck');
     swap.onclick = () => { moving = true; TW.sound.play('tap'); paintDetail(); if (!inside) $('decks').scrollTop = 0; };
     swap.hidden = !usable(picked) || (inside && !$('spare').children.length);
@@ -136,14 +149,14 @@
   /* Called the moment a Battle for Trophies is over: settles and saves it, and draws the next rival. */
   function settle(winner, towers) {
     const out = P.change((s) => P.settle(s, winner === 0 ? 'win' : winner === 1 ? 'loss' : 'draw', Math.random, towers));
-    rival = P.rival(me, Math.random);
+    rival = P.rival(me, Math.random, rival.who, winner === 1); // whoever beat the Player offers a rematch
     return out;
   }
   function reward(out) { // `out` is null after Practice
     const box = $('earned'), signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
     const pay = (pic, text) => { const s = el('span', 'pay'); s.append(image(pic), el('b', '', text)); return s; };
     const buttons = (on) => { $('again').hidden = $('home').hidden = !on; };
-    box.replaceChildren(); buttons(true);
+    box.replaceChildren(); buttons(true); $('again').textContent = out && out.result === 'loss' ? 'Rematch' : 'Play again';
     if (!out) { sparring = TW.opponent.deck(Math.random); TW.sprites.prepare([practiceDeck, sparring], true); return; }
     prepare(true);
     const row = el('div', 'pays'); row.append(pay('trophy', signed(out.trophies)));
@@ -151,15 +164,32 @@
     box.append(row);
     if (!out.chest) return;
     buttons(false);
-    const chest = el('button', 'chest'); chest.append(image('chest'), el('b', '', 'Tap to open'));
+    const got = out.chest, order = got.copies.slice().sort((a, b) => TW.cards[a.id].rarity.rank - TW.cards[b.id].rarity.rank); // the best comes last
+    const best = Math.max(...order.concat(got.unlocked ? { id: got.unlocked } : []).map((x) => TW.cards[x.id].rarity.rank), 0);
+    if (out.rank) box.append(el('p', 'rankup', 'New rank: ' + out.rank));
+    const chest = el('button', 'chest' + (got.grand ? ' grand' : '')); chest.append(image('chest'), el('b', '', got.grand ? 'A grand chest! Tap to open' : 'Tap to open'));
+    chest.style.setProperty('--glow', TW.rarities[best].color); if (best) chest.classList.add('glowing'); // a hint of what is inside
     box.append(chest);
     chest.onclick = () => {
       TW.sound.play('chest'); P.change((s) => { s.unopened = null; });
-      const got = out.chest, loot = el('div', 'loot'), item = (id, text, cls) => { const d = glint(el('div', 'item ' + (cls || '')), id); d.append(face(id, 150), rank(id), el('b', '', text)); d.style.animationDelay = 0.25 + loot.children.length * 0.18 + 's'; loot.append(d); };
       const gold = pay('coin', '+' + got.gold); gold.classList.add('fresh'); row.append(gold);
-      for (const { id, count } of got.copies.slice().sort((a, b) => TW.cards[a.id].rarity.rank - TW.cards[b.id].rarity.rank)) item(id, count + ' × ' + TW.cards[id].name); // the best comes last
-      if (got.unlocked) item(got.unlocked, 'New: ' + TW.cards[got.unlocked].name, 'new');
-      chest.replaceWith(image('chest-open', 'opened'), loot);
+      const loot = el('div', 'loot'), hidden = order.map(({ id, count }) => {
+        const d = el('div', 'item down'); d.append(el('i', 'back'), el('b', '', ' ')); loot.append(d);
+        return { rank: TW.cards[id].rarity.rank, show() { glint(d, id).classList.remove('down'); d.classList.add('up'); d.replaceChildren(face(id, 150), rank(id), el('b', '', count + ' × ' + TW.cards[id].name)); } };
+      });
+      if (got.unlocked) hidden.push({ rank: Math.max(2, TW.cards[got.unlocked].rarity.rank), show() { const h = hero(got.unlocked); box.querySelector('.opened').remove(); loot.after(h); h.scrollIntoView({ block: 'nearest' }); } });
+      chest.replaceWith(image('chest-open', 'opened small'), loot);
+      let timer = 0;
+      const turn = () => { // one at a time; a tap turns the next one straight away
+        clearTimeout(timer);
+        const next = hidden.shift();
+        if (next) { next.show(); TW.sound.play('flip' + (next.rank + 1)); }
+        if (hidden.length) timer = setTimeout(turn, 420 + hidden[0].rank * 170); else { box.onclick = null; settled(); }
+      };
+      box.onclick = turn; timer = setTimeout(turn, 650);
+    };
+    const settled = () => {
+      for (const m of out.mastery || []) box.append(el('p', 'mastery', '★'.repeat(m.stars) + ' ' + TW.cards[m.id].name + ' mastery: +' + m.gold + ' gold'));
       if (out.arena) { // reaching an Arena gets a page of its own
         const on = el('button', 'big medium', 'Continue');
         on.onclick = () => {
@@ -173,6 +203,15 @@
       } else buttons(true);
       const n = upgradable().length; $('home').textContent = n ? 'Menu: ' + plural(n, 'upgrade') + ' ready' : 'Menu';
     };
+  }
+  /* A new Card's big entrance. */
+  function hero(id) {
+    const c = TW.cards[id], d = el('div', 'hero'), side = el('div'), use = el('button', 'upgrade swap', 'Put in deck');
+    d.style.setProperty('--glow', c.rarity.color);
+    side.append(el('small', '', 'New card'), el('b', '', c.name), rank(id), el('p', '', c.blurb));
+    use.onclick = (e) => { e.stopPropagation(); TW.sound.play('tap'); TW.menus.onDeck(); mode = 'trophies'; picked = id; moving = true; seen(id); show('decks'); $('decks').scrollTop = 0; };
+    side.append(use); d.append(glint(el('div', 'item'), id), side); d.firstChild.append(face(id, 260));
+    return d;
   }
 
   /* A Chest won just before the game was closed is still there to open. */
@@ -188,5 +227,5 @@
   TW.sprites.onLoad((name) => { if (!name.endsWith('-card')) return; clearTimeout(repaint); repaint = setTimeout(() => { for (const id of ['menu', 'practice', 'decks']) if (!$(id).hidden) show(id); }, 30); }); // swap stand-in pictures for finished ones
   prepare();
   if (navigator.storage && navigator.storage.persist) addEventListener('pointerup', () => navigator.storage.persist().catch(() => {}), { once: true }); // ask the browser to keep the save
-  TW.menus = { show, face, trophyBattle, practiceBattle, settle, reward, resume };
+  TW.menus = { show, face, trophyBattle, practiceBattle, settle, reward, resume, onDeck() {} };
 })();
