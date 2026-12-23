@@ -4,11 +4,12 @@
   const TW = (window.Thornwall = window.Thornwall || {});
   /* `line`: how close attackers may come before it defends (its Towers help near home). `alarm`: Elixir worth of
      danger it lets the Towers handle alone. `thrift`: how good a target a Spell needs.
+     `pushes`: how often, when it could back up an attack under way with a second wave, it does.
      `notice` is the chance of ever reacting to a given enemy fighter; the rest walk by unanswered. */
   const LEVELS = {
-    easy: { think: 2.4, react: 2.2, notice: 0.4, slip: 0.4, attackAt: 9.5, line: 13.5, alarm: 0.9, thrift: 1, spells: false, pushes: false },
-    medium: { think: 1.7, react: 1.5, notice: 0.8, slip: 0.2, attackAt: 8.5, line: 13.5, alarm: 0.9, thrift: 1, spells: true, pushes: true },
-    hard: { think: 0.55, react: 0.45, notice: 1, slip: 0, attackAt: 9, line: 18.5, alarm: 1.6, thrift: 1.8, spells: true, pushes: true },
+    easy: { think: 2.4, react: 2.2, notice: 0.4, slip: 0.4, attackAt: 9.5, line: 13.5, alarm: 0.9, thrift: 1, spells: false, pushes: 0 },
+    medium: { think: 1.7, react: 1.5, notice: 0.8, slip: 0.2, attackAt: 8.5, line: 13.5, alarm: 0.9, thrift: 1, spells: true, pushes: 1 },
+    hard: { think: 0.55, react: 0.45, notice: 1, slip: 0, attackAt: 9, line: 18.5, alarm: 1.6, thrift: 1.8, spells: true, pushes: 1 },
   };
   LEVELS.easy.simple = true;
   /* Skill 0 is easy, 1 medium, 2 hard; in between, every habit is blended. */
@@ -16,6 +17,7 @@
     const [a, b, k] = skill < 1 ? [LEVELS.easy, LEVELS.medium, skill] : [LEVELS.medium, LEVELS.hard, Math.min(1, skill - 1)], out = {};
     for (const key in b) out[key] = typeof b[key] === 'number' ? a[key] + (b[key] - a[key]) * k : k < 0.5 ? a[key] : b[key];
     out.simple = skill < 0.5;
+    out.pushes = Math.pow(Math.max(0, Math.min(1, (skill - 0.2) / 0.9)), 2); // second waves come in bit by bit: all at once they were a wall
     return out;
   }
   const SPELL_BAR = { arrowrain: 1.9, fireball: 3, bramble: 2.2, warhorn: 5.5, gust: 2 }; // Elixir worth of Troops a Spell should catch (its own, for the War Horn)
@@ -122,7 +124,7 @@
       const options = ready(v).filter((id) => TW.cards[id].type === 'troop');
       if (!options.length) return null;
       const pick = (order) => (rand() < L.slip ? options[Math.floor(rand() * options.length)] : order.find((id) => options.includes(id)));
-      if (L.pushes) { // back up a sturdy Troop once it nears the river
+      if (rand() < L.pushes) { // back up a sturdy Troop once it nears the river
         const lead = mine.filter((e) => e.kind === 'troop' && e.maxHp > 400 && e.y < 20.5 && e.hp > e.maxHp * 0.3).sort((a, b) => b.maxHp - a.maxHp)[0];
         const party = lead ? mine.filter((e) => Math.hypot(e.x - lead.x, e.y - lead.y) < 7) : [];
         const card = lead && sum(party) < 13 && pick(lead.buildingsOnly ? ['wizard', 'wyvern', 'bard', 'griffin', 'necromancer', 'fox', 'hextoad', 'druid', 'owl', 'archers', 'pikemen', 'shields', 'badger', 'knight', 'sparrows', 'hedgehogs'] : ['druid', 'bard', 'wizard', 'wyvern', 'hextoad', 'necromancer', 'archers', 'owl', 'pikemen', 'sparrows', 'fox', 'hedgehogs']);
@@ -169,5 +171,5 @@
     }
   }
 
-  TW.opponent = { create, deck, levels: Object.keys(LEVELS) };
+  TW.opponent = { create, deck, blend, levels: Object.keys(LEVELS) };
 })();

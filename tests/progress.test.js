@@ -51,6 +51,11 @@
     const s = P.fresh(), r = B.rng(8); s.trophies = s.best = 1200;
     for (let i = 0; i < 20; i++) eq(Object.values(P.rival(s, r).levels).every((l) => l <= 2), true);
   });
+  test('rivals get better bit by bit, with no sudden jump', () => {
+    const s = P.fresh(), r = B.rng(12), at = (t) => { s.trophies = s.best = t; return P.rival(s, r).skill; };
+    for (let t = 0; t < 1500; t += 10) eq(at(t + 10) >= at(t) && at(t + 10) - at(t) < 0.04, true);
+    const push = (k) => TW.opponent.blend(k).pushes; eq(push(0), 0); eq(push(0.51) - push(0.49) < 0.03, true); eq(push(2), 1);
+  });
   test('an unopened chest and new cards are remembered', () => {
     const s = P.fresh(); win(s, B.rng(2)); const t = P.repair(JSON.parse(JSON.stringify(s)));
     eq(t.fresh.join(), 'wizard'); eq(t.unopened.chest.unlocked, 'wizard'); eq(P.repair({ unopened: { chest: { copies: [{ id: 'dragon' }] } } }).unopened, null);
@@ -78,7 +83,7 @@
     const up = (v) => Math.round(v * 1.07 * 1.07), towers = (side) => m.entities.find((e) => e.side === side && e.tower === 'side');
     eq(towers(0).hp, up(1400)); eq(towers(1).hp, 1400);
     give(0, 'knight', 9, 20); give(1, 'knight', 9, 12); give(0, 'burrow', 9, 24);
-    const [mine, theirs] = m.entities.filter((e) => e.card === 'knight'); eq(mine.hp, up(690)); eq(mine.dmg, up(79)); eq(theirs.hp, 690);
+    const [mine, theirs] = m.entities.filter((e) => e.card === 'knight'); eq(mine.hp, up(TW.cards.knight.hp)); eq(mine.dmg, up(TW.cards.knight.dmg)); eq(theirs.hp, TW.cards.knight.hp);
     give(0, 'fireball', 14.5, 6.5); for (let i = 0; i < 80; i++) B.step(m);
     eq(m.entities.find((e) => e.side === 1 && e.x === 14.5 && e.kind === 'tower').hp, 1400 - up(115)); eq(m.entities.find((e) => e.card === 'rabbit').hp, up(70));
   });

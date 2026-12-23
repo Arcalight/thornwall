@@ -25,7 +25,7 @@ All music and effects are composed and mixed here. The instruments are recording
 ## Progression
 The numbers are in `src/progress.js`.
 - A win gives 30 Trophies and a Chest that opens at once: gold, copies of Cards, and a new Card while the Arena still has one to unlock
-- A loss costs 10 Trophies (more from the third Arena on) but gives a little gold, and never drops the Player out of an Arena
+- A loss costs 10 Trophies (up to 20 in the last Arena) but gives a little gold, more in later Arenas, and never drops the Player out of an Arena
 - The Opponent's skill, Card Levels and Cards follow the Player's Trophies. Its Cards are never far above the Player's own Levels, and it eases off after losses in a row. It never cheats
 - Each Card Level adds 7% health and damage, up to Level 8. Towers are as strong as the average Card in their Deck
 - Every rival has a name, favourite Cards and a habit (`RIVALS`). Whoever beats the Player offers a rematch

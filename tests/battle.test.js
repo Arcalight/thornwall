@@ -1,5 +1,5 @@
 (function () {
-  const TW = window.Thornwall, B = TW.battle;
+  const TW = window.Thornwall, B = TW.battle, C = TW.cards;
   const run = (m, s) => { for (let i = 0; i < Math.round(s / B.DT) && m.phase !== 'over'; i++) B.step(m); };
   const give = (m, side, id) => { m.sides[side].hand[0] = id; m.sides[side].elixir = 10; };
   const put = (m, side, id, x, y) => { give(m, side, id); return B.play(m, side, 0, x, y); };
@@ -133,11 +133,11 @@
   });
   test('the fireball hits hard but is weaker on towers', () => {
     const m = B.create({ seed: 16 }); put(m, 1, 'knight', 3.5, 9); put(m, 0, 'fireball', 3.5, 8); run(m, 1.3);
-    eq(all(m, 'knight')[0].hp, 690 - 330); eq(tower(m, 1, 3.5).hp, 1400 - 115);
+    eq(all(m, 'knight')[0].hp, C.knight.hp - 330); eq(tower(m, 1, 3.5).hp, 1400 - 115);
   });
   test('the bramble patch slows and hurts ground troops only, then withers', () => {
     const m = B.create({ seed: 17 }); put(m, 1, 'knight', 9, 13); put(m, 1, 'owl', 9, 13); put(m, 0, 'bramble', 9, 13); run(m, 2);
-    eq(all(m, 'knight')[0].hp < 690, true); eq(all(m, 'knight')[0].slowUntil > m.t, true); eq(all(m, 'owl')[0].hp, 400);
+    eq(all(m, 'knight')[0].hp < C.knight.hp, true); eq(all(m, 'knight')[0].slowUntil > m.t, true); eq(all(m, 'owl')[0].hp, 400);
     run(m, 5); eq(m.patches.length, 0);
   });
   test('the rabbit burrow sends out pairs until it crumbles', () => {
@@ -154,15 +154,15 @@
   });
   test('pikemen hit big troops twice as hard', () => {
     const m = B.create({ seed: 21 }); put(m, 0, 'pikemen', 9, 18.5); put(m, 1, 'bear', 9, 14); run(m, 1.1);
-    const [a, b] = all(m, 'pikemen'), bear = all(m, 'bear')[0]; b.hp = 0; bear.speed = 0; bear.x = a.x; bear.y = a.y - 1.5; while (bear.hp === 1800 && m.t < 6) B.step(m); eq(bear.hp, 1800 - 144);
+    const [a, b] = all(m, 'pikemen'), bear = all(m, 'bear')[0]; b.hp = 0; bear.speed = 0; bear.x = a.x; bear.y = a.y - 1.5; while (bear.hp === C.bear.hp && m.t < 6) B.step(m); eq(bear.hp, C.bear.hp - 144);
   });
   test('gnome sappers blow up on a tower and hurt who stands by', () => {
-    const m = B.create({ seed: 22 }); put(m, 0, 'sapper', 3.5, 18); const t = tower(m, 1, 3.5); run(m, 3); put(m, 1, 'knight', 3.5, 9); run(m, 7);
-    eq(all(m, 'sapper').length, 0); eq(t.hp <= 1400 - 230, true); eq(m.entities.filter((e) => e.card === 'knight')[0].hp < 690, true);
+    const m = B.create({ seed: 22 }); put(m, 0, 'sapper', 3.5, 18); const t = tower(m, 1, 3.5); run(m, 3); put(m, 1, 'knight', 3.5, 9); all(m, 'knight')[0].dmg = 0; run(m, 7);
+    eq(all(m, 'sapper').length, 0); eq(t.hp <= 1400 - C.sapper.dmg, true); eq(m.entities.filter((e) => e.card === 'knight')[0].hp < C.knight.hp, true);
   });
   test('the druid heals friends, not itself, and never above full health', () => {
     const m = B.create({ seed: 23 }); put(m, 0, 'druid', 9, 24); put(m, 0, 'knight', 8, 24); run(m, 1.1);
-    const k = all(m, 'knight')[0], d = all(m, 'druid')[0]; k.hp = 600; d.hp = 300; run(m, 2.2); eq(k.hp > 600, true); run(m, 3); eq(k.hp, 690); eq(d.hp, 300);
+    const k = all(m, 'knight')[0], d = all(m, 'druid')[0]; k.hp = 600; d.hp = 300; run(m, 2.2); eq(k.hp > 600, true); run(m, 3); eq(k.hp, C.knight.hp); eq(d.hp, 300);
   });
   test('the troll heals only when left alone', () => {
     const m = B.create({ seed: 24 }); put(m, 0, 'troll', 9, 27); run(m, 1.1); const t = all(m, 'troll')[0]; t.hp = 1000; t.hurt = m.t; run(m, 1.8); eq(t.hp, 1000); run(m, 1.2); eq(t.hp > 1040, true);
@@ -171,7 +171,7 @@
     const m = B.create({ seed: 25 }); put(m, 0, 'necromancer', 9, 24); run(m, 2.5); eq(all(m, 'skeleton').length, 2); eq(all(m, 'necromancer')[0].y < 24, true); run(m, 6); eq(all(m, 'skeleton').length, 4);
   });
   test('the ballista strikes hard and the wyvern burns a group from the air', () => {
-    const m = B.create({ seed: 26 }); put(m, 0, 'ballista', 9, 20); put(m, 1, 'knight', 9, 14); run(m, 2.2); eq(all(m, 'knight')[0].hp, 690 - 215);
+    const m = B.create({ seed: 26 }); put(m, 0, 'ballista', 9, 20); put(m, 1, 'knight', 9, 14); run(m, 2.2); eq(all(m, 'knight')[0].hp, C.knight.hp - 215);
     const n = B.create({ seed: 26 }); put(n, 0, 'wyvern', 9, 18.5); put(n, 1, 'hedgehogs', 9, 14); run(n, 7); eq(all(n, 'hedgehogs').length, 0); eq(all(n, 'wyvern')[0].hp, TW.cards.wyvern.hp);
   });
   test('the war horn speeds up friends only, for a while', () => {
@@ -230,7 +230,7 @@
     const m = B.create({ seed: 33 }); put(m, 1, 'knight', 7, 13); put(m, 1, 'bear', 11, 13); put(m, 0, 'knight', 9, 18); run(m, 1.1);
     const [mine, k, b] = [m.entities.find((e) => e.card === 'knight' && e.side === 0), m.entities.find((e) => e.card === 'knight' && e.side === 1), all(m, 'bear')[0]];
     k.x = 7; k.y = b.y = 13; b.x = 11; mine.x = 9; mine.y = 14; put(m, 0, 'gust', 9, 13); run(m, 0.4); const y = mine.y; run(m, 0.4);
-    near(13 - k.y, 4, 1.2); near(13 - b.y, 2, 1.2); eq(k.hp, 690 - 30); eq(mine.hp, 690); eq(Math.abs(mine.y - y) < 1.5, true);
+    near(13 - k.y, 4, 1.2); near(13 - b.y, 2, 1.2); eq(k.hp, C.knight.hp - 30); eq(mine.hp, C.knight.hp); eq(Math.abs(mine.y - y) < 1.5, true);
     const n = B.create({ seed: 34 }); put(n, 1, 'knight', 9, 13); run(n, 1.1); const q = all(n, 'knight')[0]; q.y = q.py = 17.5; put(n, 0, 'gust', 9, 18); run(n, 0.9); eq(q.y >= B.BANK_BOT, true);
   });
   test('a treant leaves brambles where it falls', () => {
@@ -249,10 +249,10 @@
   test('a hex toad makes its target hit more weakly for a while', () => {
     const m = B.create({ seed: 39 }); put(m, 0, 'hextoad', 9, 18.5); put(m, 1, 'knight', 9, 14.8); run(m, 1.8); const k = all(m, 'knight')[0]; eq(k.weakUntil > m.t, true);
     all(m, 'hextoad')[0].hp = 0.1; const f = B.create({ seed: 39 }); put(f, 0, 'bear', 9, 20); put(f, 1, 'knight', 9, 14.6); run(f, 1.1);
-    const [b, e] = [all(f, 'bear')[0], all(f, 'knight')[0]]; e.x = b.x; e.y = b.y - 1.5; e.weakUntil = f.t + 9; e.cd = 0; run(f, 0.2); eq(b.hp, 1800 - 79 * 0.65);
+    const [b, e] = [all(f, 'bear')[0], all(f, 'knight')[0]]; e.x = b.x; e.y = b.y - 1.5; e.weakUntil = f.t + 9; e.cd = 0; run(f, 0.2); eq(b.hp, C.bear.hp - C.knight.dmg * 0.65);
   });
   test('a griffin rider dives after a run-up and its first blow is far heavier', () => {
     const m = B.create({ seed: 40 }); put(m, 0, 'griffin', 3.5, 20); const t = tower(m, 1, 3.5); let first = 0; for (let i = 0; i < 900 && !first; i++) { B.step(m); if (t.hp < 1400) first = 1400 - t.hp; }
-    near(first, 130 * 2.2, 0.5); const at = t.hp; run(m, 1.7); eq(at - t.hp, 130);
+    near(first, C.griffin.dmg * 2.2, 0.5); const at = t.hp; run(m, 1.7); eq(at - t.hp, C.griffin.dmg);
   });
 })();

@@ -3,7 +3,7 @@
 (function () {
   const TW = (window.Thornwall = window.Thornwall || {});
   const KEY = 'thornwall-progress', MAX = 8;
-  const WIN = 30, LOSS = [10, 10, 15, 25, 25, 30]; // Trophies; a loss by Arena
+  const WIN = 30, LOSS = [10, 10, 12, 15, 15, 20]; // Trophies; a loss by Arena
   const ARENAS = [ // `cards` can come out of a Chest from this Arena on
     { id: 'meadow', name: 'Mossy Meadow', from: 0, cards: ['wizard', 'badger', 'pikemen', 'boar'] },
     { id: 'orchard', name: 'Amber Orchard', from: 150, cards: ['owl', 'sapper', 'bramble', 'druid'] },
@@ -84,7 +84,7 @@
 
   /* A Chest: gold, a new Card while this Arena still has one to give, and copies of Cards the Player owns. A grand one, for a new Rank, holds far more. */
   function chest(s, random, towers = 1, grand = false) {
-    const at = arena(s), size = grand ? 2.5 : 1, out = { grand, gold: Math.round((50 + at * 25 + towers * 10) * size), unlocked: null, copies: [] };
+    const at = arena(s), size = grand ? 2.5 : 1, out = { grand, gold: Math.round((50 + at * 65 + towers * 10) * size), unlocked: null, copies: [] };
     const waiting = ARENAS.slice(0, at + 1).flatMap((a) => a.cards).filter((id) => !s.cards[id]);
     if (waiting.length) { out.unlocked = waiting[0]; s.cards[waiting[0]] = blank(); s.fresh.push(waiting[0]); }
     const open = Object.keys(s.cards).filter((id) => s.cards[id].level < MAX && id !== out.unlocked);
@@ -118,7 +118,7 @@
       out.chest = chest(s, random, towers, !!out.rank);
     } else {
       if (result === 'loss') s.trophies = Math.max(ARENAS[was].from, s.trophies - LOSS[was]);
-      out.gold = (result === 'loss' ? 15 : 25) + towers * 5;
+      out.gold = (result === 'loss' ? 15 : 25) + was * 10 + towers * 5;
       s.gold += out.gold;
     }
     out.trophies = s.trophies - before;
@@ -129,8 +129,8 @@
   /* The Opponent for this many Trophies: how well it plays (0 easy, 1 medium, 2 hard), its Card Levels and its Cards.
      After two or more losses in a row it eases off, so nobody is stuck at the foot of an Arena they cannot leave. */
   function rival(s, random, last = null, rematch = false) {
-    const t = Math.max(0, s.trophies - 60 * Math.max(0, s.losses - 1)), skill = t < 350 ? t / 350 : Math.min(2, 1 + (t - 350) / 550), own = s.deck.reduce((n, id) => n + s.cards[id].level, 0) / 8;
-    const strength = Math.min(MAX, 1 + Math.max(0, t - 30) / 160, own + 0.5); // never far above the Player's own Deck
+    const t = Math.max(0, s.trophies - 60 * Math.max(0, s.losses - 1)), skill = t < 350 ? t / 350 : Math.min(2, 1 + (t - 350) / 1200), own = s.deck.reduce((n, id) => n + s.cards[id].level, 0) / 8;
+    const strength = Math.min(MAX, 1 + Math.max(0, Math.min(t, 600) - 30) / 160 + Math.max(0, t - 600) / 280, own + 0.5); // never far above the Player's own Deck
     const pool = TW.starterDeck.concat(ARENAS.slice(0, arenaAt(s.trophies) + 1).flatMap((a) => a.cards));
     const about = RIVALS.filter((r) => r.from <= s.trophies && (!last || r.name !== last.name)), who = rematch && last ? last : about[Math.floor(random() * about.length)];
     const deck = TW.opponent.deck(random, pool, { likes: who.cards, limit: 3.9 + 0.8 * Math.min(1, t / 900) }), levels = {};
